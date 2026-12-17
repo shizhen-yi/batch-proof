@@ -1,0 +1,47 @@
+# Batch Proof
+
+[Try in your browser](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Download the offline HTML](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
+
+**A field clock was made in 1884. The AI draft says 1886.** The date is plausible and even appears in the catalogue. It belongs to the signal lamp one row below.
+
+![Exhibition proofs showing the clock's mismatched year and source](docs/preview.png)
+
+## Try a one-row recovery
+
+1. Open the fictional exhibition. Three of four rows match. Export is locked because E3 cites E4.
+2. Select **Retry E3**. Only the clock changes. Export the ordered JSON and inspect the packet and source references.
+3. Select **Replay from start**, apply batch 1 and save a checkpoint. Reload the page, restore it, then apply batch 2 to reproduce the failure.
+
+## Why this check exists
+
+Counting responses catches omissions. It misses content borrowed from the wrong row. Here, each row must match **both** the expected source ID and the expected text. Change the source ID in the correction packet while keeping the right year and the row still fails.
+
+This is a deterministic simulation with prewritten packets. It does not run a model. Exact comparison is appropriate for copied facts, not for open-ended text. A mistaken manifest can still produce a fully matched result. The reviewer owns that decision.
+
+## Your own case
+
+Expand the JSON editor and create a new manifest. Each packet must use its batch and revision. A correction needs a new packet ID. Restoring a custom checkpoint requires loading the same manifest first. The engine replays the submissions and checks the history for consistency. This does not authenticate the file or its author. Use only small, non-sensitive examples. Checkpoints contain submitted data, including rejected attempts.
+
+Read the [engine contract](docs/engine.md) for the input format and replay rules.
+
+## Run it locally
+
+Open `index.html` directly in a current desktop browser or download `Batch-Proof.html` from the [release](https://github.com/shizhen-yi/batch-proof/releases/latest). The viewer runs without a server, an account or a network connection.
+
+With Node.js 22 and Python 3.9+ you can check the included data and build the single-file edition.
+
+```sh
+node --test tests/*.test.cjs
+python3 tools/standalone.py ../Batch-Proof.html
+```
+
+For optional browser checks, install Playwright locally.
+
+```sh
+npm install --no-save --package-lock=false playwright-core
+npx playwright-core install chromium webkit
+node tests/browser.cjs
+node tests/browser.cjs ../Batch-Proof.html
+```
+
+[Share a trial](https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07&lang=en). Which step surprised you? Use fictional examples only.

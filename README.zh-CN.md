@@ -1,0 +1,21 @@
+# Batch Proof · 展签校对
+
+[在线体验](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [下载离线文件](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
+
+野外钟造于 1884 年，模拟 AI 返回了 1886 年。这个年份确实在底稿里，却属于下一行的信号灯。四条都收到了，第三条仍然不能交付。
+
+![展签逐行对照](docs/preview.png)
+
+## 试一次中断恢复
+
+1. 点“重核 E3”，只修正第三条。导出 JSON，核对年份、来源和批次。
+2. 点“从头回放示例”，输入第一批后保存检查点。刷新页面，恢复检查点，再输入第二批。
+3. 打开下方 JSON 编辑区，让 E3 的年份正确、来源仍填 E4。再次应用，会发现这一行仍被拦下。
+
+## 适用范围
+
+这是虚构展览的本地模拟，使用预先写好的批次，不调用模型。它适合逐字核对的事实字段。底稿写错时，全部匹配也可能得出错误结论。
+
+可以输入自己的底稿和批次。恢复自定义检查点前，请先加载同一底稿。重放只能检查操作历史是否一致，不能验证文件作者。检查点含提交过的内容，请勿上传私人资料。[接口与规则](docs/engine.md)
+
+[反馈试用过程](https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07) · [构建与验证](README.md#run-it-locally)

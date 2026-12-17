@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Batch Proof · Exhibition records</title><link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script><script defer src="app.js"></script></head>
+<body><main>
+<header><div class="word"><i aria-hidden="true"></i>Batch Proof</div><span class="mono" id="edition"></span><button id="lang">中文</button></header>
+<section class="opening"><div><small id="tag"></small><h1 id="heading"></h1><p id="lead"></p></div>
+<svg class="clock" viewBox="0 0 204 171" aria-hidden="true" fill="none" stroke="currentColor">
+<defs><path id="tick" d="M102 40v7M102 139v7"/><path id="h" d="M33 93H171M102 23V163"/></defs>
+<g stroke-dasharray="2 3" opacity=".55"><use href="#h"/><path d="M26 11v154m152-154v154M16 26h173M16 159h173"/></g>
+<path d="M95 26V14h14v12M91 13V7h22v6zM91 10h22M98 26V14m8 12V14"/>
+<g transform="rotate(-14 102 93)"><circle cx="102" cy="93" r="66" stroke-width="2"/><circle cx="102" cy="93" r="62"/><circle cx="102" cy="93" r="56" stroke-width=".6"/>
+<circle cx="102" cy="93" r="52" stroke-width="3" stroke-dasharray=".77 4.675"/>
+<use href="#tick"/><use href="#tick" transform="rotate(30 102 93)"/><use href="#tick" transform="rotate(60 102 93)"/><use href="#tick" transform="rotate(90 102 93)"/><use href="#tick" transform="rotate(120 102 93)"/><use href="#tick" transform="rotate(150 102 93)"/>
+<path d="m72 71 29 24 37-25-39 20Z" fill="currentColor"/><circle cx="102" cy="93" r="4" fill="#fdfcf9"/>
+<circle cx="102" cy="119" r="12"/><path d="M102 119l5-8M101 93l13-45" stroke="#ac5620" stroke-width="1.6"/></g>
+<path d="M132 118h54l6-7"/><text x="157" y="114" stroke="none" fill="currentColor" font-family="monospace" font-size="10">E3</text>
+</svg></section>
+<div class="toolbar"><div><b id="count" data-testid="status-text"></b><span id="lock"></span></div><button id="deliver" data-testid="deliver" class="ink" disabled></button></div>
+<section class="sheet"><div id="columns" class="line mono"></div><div id="rows" data-testid="rows"></div></section>
+<div id="sim"></div>
+<div id="notice" role="status"></div>
+<nav><button id="begin"></button><button id="next" class="ink"></button><button id="save"></button><button id="restore"></button><input type="file" hidden id="file" accept=".json"></nav>
+<details id="advanced"><summary id="more"></summary>
+<div class="inputs"><div><label for="manifest" id="labelM"></label><textarea id="manifest" spellcheck="false"></textarea><button id="create"></button></div>
+<div><label for="packet" id="labelP"></label><textarea id="packet" data-testid="packet-input" spellcheck="false"></textarea><button id="apply" class="ink" data-testid="apply"></button></div></div></details>
+<footer id="method"></footer>
+</main></body></html>

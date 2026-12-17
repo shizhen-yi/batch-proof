@@ -1,0 +1,20 @@
+name: Offline regression
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check data and build offline edition
+        run: |
+          node --test tests/*.test.cjs
+          python3 tools/standalone.py ../Batch-Proof.html
+          test -s ../Batch-Proof.html
