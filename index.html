@@ -18,7 +18,10 @@
 <path d="M132 118h54l6-7"/><text x="157" y="114" stroke="none" fill="currentColor" font-family="monospace" font-size="10">E3</text>
 </svg></section>
 <div class="toolbar"><div><b id="count" data-testid="status-text"></b><span id="lock"></span></div><button id="deliver" data-testid="deliver" class="ink" disabled></button></div>
+<button id="mobilePrimary" class="mobile-primary" hidden></button>
 <section class="sheet"><div id="columns" class="line mono"></div><div id="rows" data-testid="rows"></div></section>
+<section id="trace" class="trace" aria-labelledby="traceTitle"><div class="trace-head"><div><small id="traceKicker"></small><h2 id="traceTitle"></h2><p id="traceLead"></p></div><span id="traceStamp" class="trace-stamp">SOURCE TRACE</span></div><div class="trace-grid"><article class="trace-card" id="traceE3"><span class="trace-id">E3 · FIELD CLOCK</span><strong>1884</strong><small id="traceE3Text"></small></article><div class="trace-arrow" aria-hidden="true">↔</div><article class="trace-card suspect" id="traceE4"><span class="trace-id">E4 · SIGNAL LAMP</span><strong>1886</strong><small id="traceE4Text"></small></article></div><div id="traceActions" class="trace-actions"><button id="traceE3Btn"></button><button id="traceCompareBtn" class="ink"></button></div><p id="traceResult" class="trace-result" role="status"></p><a id="traceFeedback" hidden></a></section>
+<details id="exportPreview" hidden><summary id="exportHint"></summary><pre id="exportData"></pre></details>
 <div id="sim"></div>
 <div id="notice" role="status"></div>
 <nav><button id="begin"></button><button id="next" class="ink"></button><button id="save"></button><button id="restore"></button><input type="file" hidden id="file" accept=".json"></nav>

@@ -9,7 +9,7 @@
 ## Try a one-row recovery
 
 1. Open the fictional exhibition. Three of four rows match. Export is locked because E3 cites E4.
-2. Select **Retry E3**. Only the clock changes. Export the ordered JSON and inspect the packet and source references.
+2. Select **Retry E3**. Only the clock changes. Preview the JSON before exporting the ordered file, then inspect the packet and source references.
 3. Select **Replay from start**, apply batch 1 and save a checkpoint. Reload the page, restore it, then apply batch 2 to reproduce the failure.
 
 ## Why this check exists
