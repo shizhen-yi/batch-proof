@@ -2,9 +2,11 @@
 
 [在线体验](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [下载离线文件](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
 
-野外钟造于 1884 年，模拟 AI 返回了 1886 年。这个年份确实在底稿里，却属于下一行的信号灯。四条都收到了，第三条仍然不能交付。
+**草稿把野外钟写成了 1886 年。** 这个年份确实在底稿里，却属于下一行的信号灯。先看清来源为什么错，再预览只把 1886 改成 1884、故意保留错误来源编号的修正。四条都收到了，第三条仍然不能交付。
 
-![展签逐行对照](docs/preview.png)
+![野外钟与信号灯对应不同来源行](docs/source-trace-zh.png)
+
+**[在浏览器里追溯来源 →](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh#trace)** 点“显示只改年份的预设”看 `SOURCE_MISMATCH`，当前数据不变。再点“重核 E3”。只有文字和来源同时对应同一行，导出才会解锁。
 
 ## 试一次中断恢复
 

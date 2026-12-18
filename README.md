@@ -2,9 +2,11 @@
 
 [Try in your browser](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Download the offline HTML](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
 
-**A field clock was made in 1884. The AI draft says 1886.** The date is plausible and even appears in the catalogue. It belongs to the signal lamp one row below.
+**The draft says 1886 for the field clock.** That value is real, but belongs to the signal lamp in the next row. First see why the source is wrong, then preview a correction that changes 1886 to 1884 while deliberately leaving the source ID wrong.
 
-![Exhibition proofs showing the clock's mismatched year and source](docs/preview.png)
+![The field clock and signal lamp are two different source rows](docs/source-trace-en.png)
+
+**[Try the source trace in your browser →](https://shizhen-yi.github.io/shizhen-yi/batch-proof/#trace)** Choose **Show year-only correction** to see `SOURCE_MISMATCH` without changing your data. Then use **Retry E3**. The export stays locked until the text and source point to the same row.
 
 ## Try a one-row recovery
 

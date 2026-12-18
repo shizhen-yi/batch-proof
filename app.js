@@ -129,6 +129,21 @@ function render(note = "") {
     traceCompareBtn: t("Compare independently", "独立对照"),
   };
   for (const [id, word] of Object.entries(words)) $(id).textContent = word;
+  if (!$('tracePresetBtn')) {
+    const b = element('button', '', '');
+    b.id = 'tracePresetBtn';
+    $('traceActions').append(b);
+    const pre = document.createElement('pre');
+    pre.id = 'tracePresetData'; pre.hidden = true;
+    $('trace').insertBefore(pre, $('traceResult'));
+    b.onclick = () => {
+      const preset = { batch: sample.batch, revision: sample.revision, packetId: 'PK-YEAR-ONLY', rows: [{ id: 'E3', sourceId: 'E4', actual: '1884' }] };
+      const checked = BatchProof.report(BatchProof.apply(BatchProof.create(sample), preset));
+      pre.hidden = false; pre.textContent = format(preset);
+      $('traceResult').textContent = t('Preview only: the real checker reports ' + checked.issues[0].code + '. 1886 → 1884 changes the year, but E3 still points to E4. Your current packet and edits were left untouched.', '仅预览：真实核对结果为 ' + checked.issues[0].code + '。1886 → 1884 只改了年份，E3 仍指向 E4。当前批次和编辑内容均未改动。');
+    };
+  }
+  $('tracePresetBtn').textContent = t('Show year-only correction', '显示只改年份的预设');
   $("deliver").disabled = !r.ready;
   $("lock").classList.toggle("ready", r.ready);
   $("next").hidden = !(
