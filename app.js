@@ -51,27 +51,54 @@ function element(tag, cls, text) {
   if (text != null) node.textContent = text;
   return node;
 }
-function process(p) {
+// Keep every rejected attempt in the checkpoint. Only applied packets advance the example.
+function appliedCount() {
+  return state.operations.filter(op => op.status === "accepted").length;
+}
+function applyExample(example) {
+  const ids = new Set(state.operations.map(op => op.packetId));
+  let packetId = example.packetId;
+  for (let n = 2; ids.has(packetId); n++) packetId = example.packetId + "-" + n;
+  process({ ...example, packetId }, example === retry);
+}
+function process(p, recheck = false) {
   state = BatchProof.apply(state, p);
   const op = state.operations.at(-1);
-  const reason = op.issues.map((i) => i.code).join(", ");
-  render(
-    op.status === "rejected"
-      ? t("Packet rejected · ", "批次已拒绝 · ") + reason
-      : op.status === "idempotent"
-        ? t("Already applied. Rows unchanged.", "此批次已处理，记录未变。")
-        : p === retry
-          ? t(
-              "Only E3 was rechecked. Export the four labels above.",
-              "只重核了 E3。现在可在上方导出四条展签。",
-            )
-          : t("Processed ", "已处理 ") + op.packetId + (reason ? " · " + reason : ""),
-  );
+  // Replay preserves the original outcome, even when that outcome was a rejection.
+  const original = op.status === "idempotent"
+    ? state.operations.find(item => item.packetId === op.packetId)
+    : op;
+  if (original.status === "rejected") {
+    const codes = [...new Set(original.issues.map(issue => issue.code))];
+    const message = codes.map(explain).join(" ");
+    const prefix = op.status === "idempotent"
+      ? t("Still rejected. ", "仍未接收。")
+      : t("Packet rejected. ", "结果包未接收。");
+    const hint = op.packetId && !codes.includes("PACKET_ID_CONFLICT")
+      ? t(" Send corrections with a new packetId.", " 更正后请使用新的 packetId。")
+      : "";
+    render(prefix + message + hint);
+    return;
+  }
+  if (op.status === "idempotent") {
+    render(t("Already applied. Rows unchanged.", "已接收过这个结果包，记录未变。"));
+    return;
+  }
+  const codes = [...new Set(op.issues.map(issue => issue.code))];
+  if (codes.length) {
+    render(codes.map(explain).join(" "));
+  } else if (recheck) {
+    render(BatchProof.report(state).ready
+      ? t("E3 now matches. Export the four labels above.", "E3 已匹配，可在上方导出四条展签。")
+      : t("E3 now matches. Check the remaining rows before exporting.", "E3 已匹配，请核对其余行再导出。"));
+  } else {
+    render(t("Packet applied.", "结果包已接收。"));
+  }
 }
 function render(note = "") {
   const r = BatchProof.report(state),
     fixed = demo(),
-    n = state.operations.length;
+    n = appliedCount();
   document.documentElement.lang = zh ? "zh-CN" : "en";
   document.title = t("Batch Proof · Exhibition records", "Batch Proof · 展签校对");
   const words = {
@@ -178,12 +205,11 @@ function render(note = "") {
     if (
       x.status === "blocked" &&
       fixed &&
-      x.id === "E3" &&
-      !state.operations.some((op) => op.packetId === retry.packetId)
+      x.id === "E3"
     ) {
       const btn = element("button", "stamp", t("Retry E3", "重核 E3"));
       btn.id = "retry";
-      btn.onclick = () => attempt(() => process(retry));
+      btn.onclick = () => attempt(() => applyExample(retry));
       status.replaceChildren(btn);
     }
     row.append(element("div", "id", x.id), element("div", "title", title), expected, actual, status);
@@ -202,8 +228,94 @@ function download(obj, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
+const errorCopy = {
+  BATCH_MISMATCH: [
+    "Wrong batch. Save your progress, then load the matching manifest.",
+    "批次不符。请先保存进度，再载入对应批次的底稿。",
+  ],
+  REVISION_MISMATCH: [
+    "Wrong version. Use a packet and manifest from the same revision.",
+    "版本不一致。请找出同一版本的结果包和底稿。",
+  ],
+  PACKET_ID_CONFLICT: [
+    "This packetId already refers to different content. Check the original or send the correction with a new packetId.",
+    "这个 packetId 已用于另一份内容。请核对原件，更正时使用新的 packetId。",
+  ],
+  INVALID_PACKET: [
+    "Check batch, revision, packetId and rows. Supply at least one result row.",
+    "请检查 batch、revision 和 packetId，并在 rows 中提供至少一条结果。",
+  ],
+  INVALID_PACKET_ROW: [
+    "Check each result row. The id, sourceId and actual fields must all contain text.",
+    "请检查每条结果。id、sourceId 和 actual 都要填写非空文本。",
+  ],
+  DUPLICATE_PACKET_ID: [
+    "Include each row ID once. Resolve any conflicting values first.",
+    "行编号重复。请先核对是否有冲突，每个编号只保留一条结果。",
+  ],
+  UNKNOWN_ROW: [
+    "A row is missing from this manifest. Check the row ID and the matching manifest.",
+    "底稿中没有这个行编号。请核对行编号和对应底稿。",
+  ],
+  SOURCE_MISMATCH: [
+    "A row cites a different source. Recheck its own record and resubmit with a new packetId.",
+    "有行引用了其他来源。请按该行自己的原始记录核对，再用新的 packetId 提交。",
+  ],
+  TEXT_MISMATCH: [
+    "A value differs from the source. Compare the exact text and retry with a new packetId.",
+    "返回值与原文不符。请逐字核对，再用新的 packetId 提交。",
+  ],
+  INVALID_MANIFEST: [
+    "Check batch and revision. Include at least one row in the manifest.",
+    "请检查底稿中的 batch 和 revision，至少提供一行。",
+  ],
+  INVALID_MANIFEST_ROW: [
+    "Each manifest row needs nonempty text for id, label and expected.",
+    "底稿每行的 id、label 和 expected 都要填写非空文本。",
+  ],
+  DUPLICATE_MANIFEST_ID: [
+    "Two manifest rows share an ID. Verify the original records and give each one its own ID.",
+    "底稿行编号重复。请核对原始记录，确保每行编号唯一。",
+  ],
+  INVALID_JSON: [
+    "Could not read JSON. Check double quotes, commas and closing brackets.",
+    "无法读取 JSON。请检查双引号、逗号和成对的括号。",
+  ],
+  INVALID_CHECKPOINT: [
+    "Choose a Batch Proof checkpoint saved with this tool. A delivery file cannot restore progress.",
+    "请选择本工具保存的检查点。交付文件无法恢复进度。",
+  ],
+  CHECKPOINT_TAMPERED: [
+    "The history did not replay consistently. Try an unedited checkpoint from the same manifest.",
+    "历史重放结果不一致。请使用同一底稿下未经编辑的检查点。",
+  ],
+  MANIFEST_MISMATCH: [
+    "Save your progress, then load the original manifest before restoring this checkpoint.",
+    "请先保存当前进度，载入原底稿后再恢复这个检查点。",
+  ],
+  LIMIT_EXCEEDED: [
+    "The input or history exceeds a limit. Save your current work and split the batch into smaller groups.",
+    "输入或历史记录超过限制。请先保存当前进度，再拆成较小的批次。",
+  ],
+  FILE_TOO_LARGE: [
+    "This file is too large to open. Use a smaller input.",
+    "文件太大，无法打开。请换用更小的文件。",
+  ],
+  NOT_READY: [
+    "Resolve every pending or held row before exporting.",
+    "请先处理所有未返回和待核对的行，再导出。",
+  ],
+};
+function explain(code) {
+  const copy = errorCopy[code] || [
+    "Could not apply this input. Check the format and try again.",
+    "未能应用输入。请检查格式后重试。",
+  ];
+  return t(...copy) + " [" + code + "]";
+}
 function message(e) {
-  $("notice").textContent = t("Could not apply · ", "未应用 · ") + (e.code || e.message);
+  const code = e instanceof SyntaxError ? "INVALID_JSON" : e?.code;
+  $("notice").textContent = explain(Object.hasOwn(errorCopy, code) ? code : "INPUT_ERROR");
 }
 function attempt(fn) {
   try {
@@ -224,24 +336,33 @@ $("begin").onclick = () => {
   setCase(sample);
   render(t("Ready for batch 1.", "请载入第一批。"));
 };
-$("next").onclick = () => attempt(() => process(state.operations.length ? second : first));
+$("next").onclick = () => attempt(() => applyExample(appliedCount() ? second : first));
 $("save").onclick = () => download(BatchProof.checkpoint(state), "checkpoint");
 $("deliver").onclick = () => attempt(() => download(BatchProof.deliver(state), "delivery"));
 $("restore").onclick = () => $("file").click();
+let latestRead = 0;
 $("file").onchange = async (e) => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
+  const request = ++latestRead;
+  const before = state;
   try {
-    if (f.size > 5000000) throw Error(t("File too large", "文件过大"));
-    const cp = parse(await f.text());
+    if (f.size > 5000000) throw Object.assign(new Error("file too large"), { code: "FILE_TOO_LARGE" });
+    const text = await f.text();
+    if (request !== latestRead || state !== before) return;
+    const cp = parse(text);
     state = BatchProof.restore(state.manifest, cp);
     render(t("Checkpoint replayed.", "已重放检查点。"));
   } catch (err) {
-    message(err);
+    if (request === latestRead && state === before) message(err);
   }
 };
-$("apply").onclick = () => attempt(() => process(parse($("packet").value)));
+$("apply").onclick = () => {
+  attempt(() => process(parse($("packet").value)));
+  const notice = $("notice");
+  if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({ block: "nearest" });
+};
 $("create").onclick = () =>
   attempt(() => {
     setCase(parse($("manifest").value));

@@ -24,6 +24,12 @@ This is a deterministic simulation with prewritten packets. It does not run a mo
 
 Expand the JSON editor and create a new manifest. Each packet must use its batch and revision. A correction needs a new packet ID. Restoring a custom checkpoint requires loading the same manifest first. The engine replays the submissions and checks the history for consistency. This does not authenticate the file or its author. Use only small, non-sensitive examples. Checkpoints contain submitted data, including rejected attempts.
 
+### Try a rejected packet
+
+In the sample, open the JSON editor. In the **packet** box change `packetId` to `TEST-1` and `revision` to `R1`. Apply it twice. The loaded manifest is `R2`, so the viewer explains the mismatch both times and keeps the rows unchanged. The rejected attempt remains in the checkpoint.
+
+For a real mismatch, save your progress before switching manifests. Find the source with the matching revision. If the contents change, give the correction a new `packetId`.
+
 Read the [engine contract](docs/engine.md) for the input format and replay rules.
 
 ## Run it locally
@@ -44,6 +50,8 @@ npm install --no-save --package-lock=false playwright-core
 npx playwright-core install chromium webkit
 node tests/browser.cjs
 node tests/browser.cjs ../Batch-Proof.html
+node tests/messages.cjs
+node tests/messages.cjs ../Batch-Proof.html
 ```
 
 [Share a trial](https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07&lang=en). Which step surprised you? Use fictional examples only.
