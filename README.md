@@ -44,7 +44,13 @@ This is a deterministic simulation with prewritten packets. It does not run a mo
 
 ## Your own case
 
-Expand the JSON editor and create a new manifest. Each packet must use its batch and revision. A correction needs a new packet ID. Restoring a custom checkpoint requires loading the same manifest first. The engine replays the submissions and checks the history for consistency. This does not authenticate the file or its author. Use only small, non-sensitive examples. Checkpoints contain submitted data, including rejected attempts.
+Expand the JSON editor and create a new manifest. Each packet must use its batch and revision. A correction needs a new packet ID. **Restore checkpoint** checks the file against the manifest already loaded. The engine replays the submissions and checks the history for consistency. This does not authenticate the file or its author. Use only small, non-sensitive examples. Checkpoints contain submitted data, including rejected attempts.
+
+### Lost the original manifest after a reload?
+
+Use **Open with saved manifest…** to replay the checkpoint against its own manifest. Check the number of matching rows and attempts, then choose **Keep current** or **Replace session**. Replacement also clears unsaved JSON edits. Canceling or loading a damaged history keeps your current work. If you still have the original manifest, load it and use **Restore checkpoint** for an independent comparison.
+
+A file can be internally consistent even if the author changed the manifest and the history together. Check the original source before delivery.
 
 ### Try a rejected packet
 

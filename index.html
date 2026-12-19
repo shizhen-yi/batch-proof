@@ -24,7 +24,14 @@
 <details id="exportPreview" hidden><summary id="exportHint"></summary><pre id="exportData"></pre></details>
 <div id="sim"></div>
 <div id="notice" role="status"></div>
-<nav><button id="begin"></button><button id="next" class="ink"></button><button id="save"></button><button id="restore"></button><input type="file" hidden id="file" accept=".json"></nav>
+<nav><button id="begin"></button><button id="next" class="ink"></button><button id="save"></button><button id="restore"></button><input type="file" hidden id="file" accept=".json">
+<button id="openCopy"></button><input type="file" hidden id="copyFile" accept=".json"></nav>
+<dialog id="recovery" aria-labelledby="recoverTitle" aria-describedby="recoverMeta recoverWarning">
+  <h2 id="recoverTitle"></h2>
+  <p id="recoverMeta"></p>
+  <p id="recoverWarning"></p>
+  <div class="recover-actions"><button id="keepCurrent" class="ink" autofocus></button><button id="replaceSession"></button></div>
+</dialog>
 <details id="advanced"><summary id="more"></summary>
 <div class="inputs"><div><label for="manifest" id="labelM"></label><textarea id="manifest" spellcheck="false"></textarea><button id="create"></button></div>
 <div><label for="packet" id="labelP"></label><textarea id="packet" data-testid="packet-input" spellcheck="false"></textarea><button id="apply" class="ink" data-testid="apply"></button></div></div></details>

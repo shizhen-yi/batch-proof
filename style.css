@@ -626,3 +626,24 @@ footer {
 #traceKicker {
   display: none;
 }
+
+#recovery {
+  width: min(29rem, calc(100% - 2rem));
+  padding: clamp(18px, 5vw, 30px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-top: 5px solid var(--accent);
+}
+#recovery::backdrop { background: rgb(33 28 28 / 52%); }
+#recoverTitle { margin: 0; font-size: 1.5rem; }
+#recoverMeta {
+  margin: 14px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
+  color: var(--teal);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.recover-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.recover-actions button { flex: 1 1 150px; }

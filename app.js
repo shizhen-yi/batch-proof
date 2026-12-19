@@ -130,6 +130,14 @@ function render(note = "") {
     next: n === 0 ? t("Apply batch 1 →", "输入第一批 →") : t("Apply batch 2 →", "输入第二批 →"),
     save: t("Save checkpoint", "保存检查点"),
     restore: t("Restore checkpoint", "恢复检查点"),
+    openCopy: t("Open with saved manifest…", "从内嵌底稿打开…"),
+    recoverTitle: t("Replace this session?", "替换当前进度？"),
+    recoverWarning: t(
+      "The file passed a replay with its own manifest. Verify its source before use. Replacing this session clears unsaved edits in both JSON fields.",
+      "操作历史能按文件内的底稿重放。底稿来源未经核实。替换后，两个 JSON 输入框中未保存的修改也将清除。",
+    ),
+    keepCurrent: t("Keep current", "保留当前进度"),
+    replaceSession: t("Replace session", "替换进度"),
     notice: note,
     sim:
       t("LOCAL SIMULATION   /   ", "本地模拟   /   ") +
@@ -141,8 +149,8 @@ function render(note = "") {
     apply: t("Apply packet", "应用批次"),
     create: t("Start new case", "创建新案例"),
     method: t(
-      "Exact matches only. The checker cannot tell if the original catalogue is wrong. To restore your own work, first load the same manifest. Checkpoints include all submitted packets. Keep private records off public issue trackers.",
-      "仅核对来源和原文是否匹配，底稿本身仍须人工确认。自定义案例请先载入同一底稿再恢复。检查点包含全部输入批次，请勿将私人记录上传至公开讨论区。",
+      "Exact matches only. The checker cannot tell if the original catalogue is wrong. Restore checks the loaded manifest. If you lost it, open with the saved manifest and verify its source. Checkpoints include all submitted packets. Keep private records off public issue trackers.",
+      "仅核对来源和原文是否匹配，底稿本身仍须人工确认。“恢复检查点”会对照当前底稿。如果原文件丢失，可从内嵌底稿打开，请先确认文件来源。检查点包含全部输入批次，请勿将私人记录上传至公开讨论区。",
     ),
     traceKicker: t("TRACE THE SOURCE LABEL", "追溯原始展签"),
     traceTitle: t("The date came from the lamp.", "这个年份来自信号灯。"),
@@ -290,8 +298,8 @@ const errorCopy = {
     "历史重放结果不一致。请使用同一底稿下未经编辑的检查点。",
   ],
   MANIFEST_MISMATCH: [
-    "Save your progress, then load the original manifest before restoring this checkpoint.",
-    "请先保存当前进度，载入原底稿后再恢复这个检查点。",
+    "Save your progress. Load the original manifest first, or open with the saved manifest after checking its source.",
+    "请先保存当前进度，载入原底稿后再恢复。也可以确认文件来源后从内嵌底稿打开。",
   ],
   LIMIT_EXCEEDED: [
     "The input or history exceeds a limit. Save your current work and split the batch into smaller groups.",
@@ -340,24 +348,66 @@ $("next").onclick = () => attempt(() => applyExample(appliedCount() ? second : f
 $("save").onclick = () => download(BatchProof.checkpoint(state), "checkpoint");
 $("deliver").onclick = () => attempt(() => download(BatchProof.deliver(state), "delivery"));
 $("restore").onclick = () => $("file").click();
+$("openCopy").onclick = () => $("copyFile").click();
 let latestRead = 0;
-$("file").onchange = async (e) => {
-  const f = e.target.files[0];
-  e.target.value = "";
+let pendingCopy = null;
+const recovery = $("recovery");
+function discardCopy() {
+  pendingCopy = null;
+  if (recovery.open) recovery.close();
+}
+$("keepCurrent").onclick = discardCopy;
+recovery.oncancel = () => { pendingCopy = null; };
+$("replaceSession").onclick = () => {
+  const candidate = pendingCopy;
+  discardCopy();
+  if (!candidate || !candidate.current()) return;
+  state = candidate.replayed;
+  $("manifest").value = format(state.manifest);
+  $("packet").value = demo() ? format(retry) : "";
+  render(t("Opened with the saved manifest. Check the original source before delivery.",
+    "已从内嵌底稿打开。交付前请核对原始来源。"));
+};
+
+async function readCheckpoint(input, useSaved) {
+  const f = input.files[0];
+  input.value = "";
   if (!f) return;
+  discardCopy();
   const request = ++latestRead;
   const before = state;
+  const original = $("manifest").value;
+  const packet = $("packet").value;
+  const current = () => request === latestRead && state === before &&
+    original === $("manifest").value && packet === $("packet").value;
   try {
     if (f.size > 5000000) throw Object.assign(new Error("file too large"), { code: "FILE_TOO_LARGE" });
     const text = await f.text();
-    if (request !== latestRead || state !== before) return;
+    if (!current()) return;
     const cp = parse(text);
-    state = BatchProof.restore(state.manifest, cp);
-    render(t("Checkpoint replayed.", "已重放检查点。"));
+    const replayed = BatchProof.restore(useSaved ? cp?.manifest : state.manifest, cp);
+    if (!useSaved) {
+      state = replayed;
+      render(t("Checkpoint replayed.", "已重放检查点。"));
+      return;
+    }
+    const { done, total } = BatchProof.report(replayed);
+    const attempts = replayed.operations.length;
+    $("recoverMeta").textContent = t(
+      "Saved file · " + done + " / " + total + " matched · " + attempts + (attempts === 1 ? " attempt" : " attempts"),
+      "文件进度 · " + done + " / " + total + " 条匹配 · 提交 " + attempts + " 次",
+    );
+    pendingCopy = { current, replayed };
+    recovery.showModal();
   } catch (err) {
-    if (request === latestRead && state === before) message(err);
+    if (current()) {
+      discardCopy();
+      message(err);
+    }
   }
-};
+}
+$("file").onchange = e => readCheckpoint(e.target, false);
+$("copyFile").onchange = e => readCheckpoint(e.target, true);
 $("apply").onclick = () => {
   attempt(() => process(parse($("packet").value)));
   const notice = $("notice");

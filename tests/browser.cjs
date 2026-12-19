@@ -37,6 +37,36 @@ async function run(kind){
   await p.waitForFunction(()=>document.querySelector('#count').textContent.startsWith('1 / 1'));
   await p.setInputFiles('#file',file);await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('MANIFEST_MISMATCH'));
   assert.match(await status(),/^1 \/ 1/);assert.deepEqual(errors,[]);
+  // Strict restore still refuses a different manifest. Only the second,
+  // explicit path can replace it, after the user has seen replay results.
+  await p.reload();
+  await p.setInputFiles('#file',custom);
+  await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('MANIFEST_MISMATCH'));
+  assert.match(await status(),/^3 \/ 4/);
+  const openCopy=async()=>{
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),click('openCopy')]);
+   await chooser.setFiles(custom);
+   await p.waitForSelector('#recovery[open]');
+   assert.match(await p.textContent('#recoverMeta'),/1 \/ 1/);
+   assert(!(await p.textContent('#recovery')).includes(m.rows[0].label));
+  };
+  await openCopy();
+  await click('keepCurrent');
+  assert.match(await status(),/^3 \/ 4/);
+  const damaged=JSON.parse(fs.readFileSync(custom,'utf8'));
+  damaged.operations=[];
+  await p.setInputFiles('#copyFile',{name:'damaged.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(damaged))});
+  await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('CHECKPOINT_TAMPERED'));
+  assert.equal(await p.locator('#recovery[open]').count(),0);
+  assert.match(await status(),/^3 \/ 4/);
+  await openCopy();
+  await click('replaceSession');
+  assert.match(await status(),/^1 \/ 1/);
+  assert.deepEqual(JSON.parse(await p.inputValue('#manifest')),m);
+  assert.equal(await p.inputValue('#packet'),'');
+  assert.equal(await p.locator('#rows button').count(),0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(await save('save'),'utf8')),JSON.parse(fs.readFileSync(custom,'utf8')));
+  assert.deepEqual(errors,[]);
   await p.close();console.log(kind,w,'PASS review, export, replay, language, custom manifest, isolation');
  }
  }finally{await b.close()}
