@@ -8,6 +8,22 @@ Open [receipts.html](../receipts.html) locally. The page works offline and uses 
 
 The browser accepts up to 8 MiB combined, 20,000 lines per file and 96 nesting levels. Use the CLI for larger jobs, ordered output or raw review rows. To compare browser and CLI behavior locally, run `python3 -I -B tests/test_browser_receipts.py` from the project root with Node.js 22 installed.
 
+### Before you submit a new job
+
+Use a private local directory that supports hard links. The CLI finishes writing a temporary copy before it creates the destination. Proceed only on exit code 0 with `status: prepared` and the expected `written` count. After an interrupted run, check the directory for private `.batch-proof-` leftovers.
+
+Suppose one run describes a clock and another a lamp. Both use `item-1`. A successful lamp receipt will match the clock request if you mix their files. You can prevent this particular mix-up by giving each **unsent** run a fresh set of IDs.
+
+```sh
+python3 tools/reconcile.py requests.jsonl --prepare run-a.jsonl
+```
+
+This only creates a local copy. It replaces each top-level `custom_id` with `bp_<run>_<line>`. The run value is a fresh UUID in hex and the line number starts at 1. Other bytes and ordering stay intact. The file still contains your original prompts and input data. Keep it private. Choose a new destination. Duplicate IDs and IDs already in this generated format are rejected.
+
+If you submit, use the **exact prepared file** and keep it alongside the provider's job ID and file references. When results arrive, supply that same file as the first argument to `--index`. Use `request_line` to look up the original ID in the unmodified source file. Prepare the next job from that original source again. The command holds the new rows in memory until validation finishes.
+
+Never regenerate IDs for a submitted job. The checker cannot prove who produced a receipt or detect mislabeled files that share the same IDs. If your workflow requires the original IDs, skip this step and check the provider's job and file references.
+
 ### Check files with Python
 
 Use Python 3.9+ on local copies of a finished batch. The script never submits requests or calls a service.
@@ -47,6 +63,18 @@ For the [four-request example](../examples/receipts/partial), the two rows that 
 Inspect each review row before deciding whether to resubmit anything. An omitted error file can look like missing results. A retry can cost money, repeat an action, or hit the same limit.
 
 ## 中文
+
+两批任务分别问钟表和台灯，如果都用 `item-1`，台灯的回执也能匹配到钟表的请求。**仅在提交新任务前**，可用以下命令生成独立编号。
+
+```sh
+python3 tools/reconcile.py requests.jsonl --prepare run-a.jsonl
+```
+
+新文件只替换最外层 `custom_id`。每条编号由 `bp_`、本次生成的 UUID 和原行号组成。行序和其他字节不变，含原提示词和输入，请妥善保管。命令会先把新行保存在内存，确认无误才新建文件。拒绝重复编号、已经准备过的编号和已存在的目标文件。命令不提交任务。
+
+请在支持硬链接的本地私有目录中操作。工具写完临时副本才生成目标文件。仅在退出码为 0、状态为 `prepared` 且 `written` 与预期行数一致时继续。若中途强制退出，检查目录中是否有含原文的 `.batch-proof-` 临时目录。
+
+若决定提交，请使用并保存这一份 `run-a.jsonl`。核对时把它作为 `--index` 的请求文件，按 `request_line` 回到未改动的原始文件查旧编号。下一批仍从原件生成。已经提交的任务切勿改号。需要保留原编号的流程请跳过这一步，另核对服务商的批次和文件记录。独立编号只能减少误混，不能证明回执来源。
 
 在本地打开 [receipts.html](../receipts.html)，切到中文，选择同一批任务的文件，点“核对回执”。最多显示 24 个问题。无冲突时可导出完整行号表，格式与 `--index` 相同。更换文件、打开示例或清空后，旧索引会失效。浏览器版合计限 8 MiB，每份文件限 2 万行，最多嵌套 96 层。更大的批次、按顺序整理的原始回执和复查请求请用命令行处理。
 

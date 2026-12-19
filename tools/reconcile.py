@@ -3,6 +3,9 @@
 import argparse
 import json
 import os
+import re
+import tempfile
+import uuid
 from collections import Counter
 from pathlib import Path
 import sys
@@ -97,6 +100,70 @@ def receipt(row, source, line):
                     (part.get("type") == "refusal" or part.get("refusal")) for part in parts):
                 return "refusal"
     return "received"
+
+
+# The rest of the request must survive byte for byte. Re-serializing a
+# decoded row would change whitespace, escaping and some numeric values.
+_DECODER = json.JSONDecoder()
+_PREPARED_ID = re.compile(r"bp_[a-f0-9]{32}_[1-9][0-9]*")
+
+
+def replace_id(raw, new_id):
+    """Locate just the top-level string token in an already validated row."""
+    text = raw.decode("utf-8")
+
+    def skip(pos):
+        while pos < len(text) and text[pos] in " \t\r\n":
+            pos += 1
+        return pos
+
+    pos = skip(0) + 1  # opening brace
+    while pos < len(text):
+        key, end = _DECODER.raw_decode(text, skip(pos))
+        start = skip(skip(end) + 1)  # colon
+        _, end = _DECODER.raw_decode(text, start)
+        if key == "custom_id":
+            return (text[:start] + json.dumps(new_id) + text[end:]).encode("utf-8")
+        pos = skip(end) + 1  # comma before the next key
+    raise AssertionError("Validated request is missing custom_id")
+
+
+def prepare(requests, destination):
+    """Make a fresh private file for one future job. Never submit it."""
+    run_id = uuid.uuid4().hex
+    seen = set()
+    rows = []
+    for key, line, row, raw in records(requests, "requests"):
+        if "response" in row or "error" in row:
+            raise Invalid("receipt_in_requests", "requests", line)
+        if _PREPARED_ID.fullmatch(key):
+            raise Invalid("already_prepared", "requests", line)
+        if key in seen:
+            raise Invalid("duplicate_request", "requests", line)
+        seen.add(key)
+        rows.append(replace_id(raw, f"bp_{run_id}_{line}"))
+    if not rows:
+        raise Invalid("empty_requests", "requests")
+    write_prepared(destination, rows)
+    return {"scope": "unsent_requests", "status": "prepared", "written": len(rows)}, 0
+
+
+def write_prepared(path, rows):
+    """Publish a fully written job without exposing a partial destination."""
+    try:
+        # Stage privately in the target directory. A hard link publishes the
+        # closed file in one step and never replaces a competing destination.
+        with tempfile.TemporaryDirectory(dir=path.parent, prefix=".batch-proof-") as work:
+            staged = Path(work) / "requests"
+            with open(staged, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
+                out.writelines(rows)
+                out.flush()
+                os.fsync(out.fileno())
+            os.link(staged, path)
+    except FileExistsError:
+        raise Invalid("destination_exists", "destination") from None
+    except OSError:
+        raise Invalid("prepare_write_failed", "destination") from None
 
 
 def new_file(path, rows):
@@ -205,16 +272,26 @@ def reconcile(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("requests", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", nargs="?", type=Path)
     parser.add_argument("errors", nargs="?", type=Path)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--ordered", type=Path, help="Write aligned responses in request order")
     group.add_argument("--review", type=Path, help="Write original requests needing manual review")
     group.add_argument("--index", type=Path,
                        help="Map request lines to receipt lines and status without IDs or content")
+    group.add_argument("--prepare", type=Path, metavar="NEW_FILE",
+                       help="Write a new file with run-specific IDs before submission. "
+                            "Includes original prompts. Never use on an existing job.")
     args = parser.parse_args()
+    if args.prepare and args.output:
+        parser.error("--prepare takes only the original unsent requests and a new destination")
+    if not args.prepare and not args.output:
+        parser.error("provide the output file, or use --prepare for an unsent request file")
     try:
-        report, code = reconcile(args)
+        if args.prepare:
+            report, code = prepare(args.requests, args.prepare)
+        else:
+            report, code = reconcile(args)
     except Invalid as exc:
         report, code = exc.info, 2
     print(json.dumps(report, sort_keys=True))

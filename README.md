@@ -6,6 +6,8 @@ Select **Try 4 requests**. Request 2 failed. Request 4 has no receipt. Save the 
 
 The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. The index leaves out IDs and content. Conflicts block export. Check answer quality separately. Use the Python script below for larger batches.
 
+Two jobs that reuse IDs can look aligned even when you open the wrong results. Before a new submission, [prepare a fresh request file](docs/receipts.md#before-you-submit-a-new-job) with run-specific IDs. Keep it private. It contains the prompts. Leave submitted jobs unchanged.
+
 ## Three requests, three receipts. Which one is missing?
 
 Your requests were `a, b, c`. The output contains `c, a`. The error file also contains `a`. If you keep the last result for each ID, you lose a conflict. If you count lines, you miss the gap.

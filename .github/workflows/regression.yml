@@ -17,6 +17,7 @@ jobs:
         run: |
           python3 -I -B tests/test_reconcile.py
           python3 -I -B tests/test_browser_receipts.py
+          python3 -I -B tests/test_prepare_run.py
           node --test tests/*.test.cjs
           python3 tools/standalone.py ../Batch-Proof.html
           test -s ../Batch-Proof.html
