@@ -41,7 +41,7 @@ The reader expects UTF-8 JSONL with one object per line. Every object needs a no
 | 0 | `aligned` | Every request has one matching result with a 2xx response and a nonempty body object, without a recognized failure signal. `--ordered` or `--index` can write. |
 | 1 | `review` | At least one result is missing or flagged. `--review` copies flagged requests in input order. `--index` covers every request. |
 | 1 | `conflict` | Duplicate request, repeated receipt, unexpected ID or a success response in the errors file. No export runs. |
-| 2 | Input or file error | Check the source and line in the error report. Fix malformed data, duplicate JSON keys or file access first. After a failed write, check for a partial destination. |
+| 2 | Input or file error | Check the source and line in the error report. Fix malformed data, duplicate JSON keys or file access first. On a write error, check free space, permissions and hard link support. |
 
 A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The first 24 diagnostics use one-based line numbers. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
 
@@ -57,6 +57,8 @@ For the [four-request example](../examples/receipts/partial), the two rows that 
 ```
 
 `--index` uses one-based line numbers in input order. `receipt_source` is `output`, `errors` or null for a missing receipt. `status` is `received`, `missing` or the diagnostic code for a flagged receipt. An index records what was present in the supplied files. Missing does not tell you whether the job ran or was billed. For a later snapshot, rerun with a new destination. If an ID is duplicated or unexpected, resolve the conflict first.
+
+For `--ordered`, `--review` and `--index`, choose a private local directory that supports hard links. Each export is written in a temporary directory, closed and linked to the requested name only when complete. On exit code 2, do not consume the destination. Write failures now report `export_write_failed` in place of `write_failed_check_for_partial_file`. An existing destination still returns `destination_exists`. After an interruption check for private `.batch-proof-` leftovers.
 
 **Keep exports private.** The index can reveal batch size, failures and order. `--ordered` and `--review` contain raw data. The script keeps indexes in memory. The two raw export modes also hold the relevant original lines in memory. It preserves the original bytes, adding a final newline if needed. It creates a new file exclusively and will never overwrite a file. If no export is allowed, no destination is opened. Check `written` before using a file from a previous run.
 
@@ -87,12 +89,14 @@ python3 tools/reconcile.py requests.jsonl --prepare run-a.jsonl
 | 0 | `aligned` | 每条请求都有唯一对应的 2xx 结果，正文为非空对象，未发现已知失败信号。此时可用 `--ordered` 按请求顺序写出原始结果，或用 `--index` 导出行号。 |
 | 1 | `review` | 有缺失或异常。`--review` 只写出需要复查的原始请求，保留原顺序。`--index` 覆盖所有请求。 |
 | 1 | `conflict` | 请求编号重复、回执重复、出现多余编号，或错误文件中有成功结果。暂停所有导出。 |
-| 2 | 数据或文件错误 | 检查行号、重复 JSON 字段、文件权限和目标路径。写盘中断时可能留有不完整文件。 |
+| 2 | 数据或文件错误 | 检查行号、重复 JSON 字段、文件权限和目标路径。写入失败时请检查磁盘空间和硬链接支持。 |
 
 同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。只显示前 24 条定位信息，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
 
 `receipts_only` 只核对回执和部分明确的异常信号，包括状态码 0、非 2xx、未完成、截断、过滤和拒绝。每个候选回答都会检查。陌生的正文结构可能通过，内容是否正确仍需人工判断。如果把不同批次的同名编号放在一起，可能错配。浏览器里的展签来源核对是另一项独立练习。
 
 `--index` 按请求顺序逐行生成索引。`request_line` 和 `receipt_line` 都从 1 开始，`receipt_source` 指向结果文件 `output` 或错误文件 `errors`。未匹配时，来源和回执行号都为 null，状态为 `missing`。它无法证明任务是否执行或计费。收到新文件后请换一个目标文件重新核对。出现冲突时先查清编号。
+
+`--ordered`、`--review` 和 `--index` 都需要支持硬链接的本地私有目录。工具在临时目录中完整写入并关闭文件，再为它创建目标文件名。退出码为 2 时请勿使用目标文件。写入失败现在返回 `export_write_failed`，替代原来的 `write_failed_check_for_partial_file`。目标已存在时仍返回 `destination_exists`。中断后请检查是否遗留含私有数据的 `.batch-proof-` 临时目录。
 
 **请妥善保管文件。** 索引能透露批次大小、顺序和错误类型。`--ordered` 和 `--review` 含原文。默认报告隐藏编号及内容。脚本在内存中保存索引，导出原文时还会保留所需原始行。写出时只在行尾缺少换行时补齐。仅创建新文件，绝不覆盖。未触发导出时不会打开目标路径，请检查 `written` 字段，避免误用旧文件。复查清单不能直接用来自动重试。重发可能产生费用、重复执行或再次触发同一个限制。

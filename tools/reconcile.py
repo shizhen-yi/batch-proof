@@ -144,17 +144,20 @@ def prepare(requests, destination):
         rows.append(replace_id(raw, f"bp_{run_id}_{line}"))
     if not rows:
         raise Invalid("empty_requests", "requests")
-    write_prepared(destination, rows)
+    publish_new(destination, rows, error="prepare_write_failed")
     return {"scope": "unsent_requests", "status": "prepared", "written": len(rows)}, 0
 
 
-def write_prepared(path, rows):
-    """Publish a fully written job without exposing a partial destination."""
+def publish_new(path, rows, *, error):
+    """Publish a fully written file without exposing a partial destination."""
     try:
+        # Avoid a potentially large write. The final link still arbitrates races.
+        if os.path.lexists(path):
+            raise Invalid("destination_exists", "destination")
         # Stage privately in the target directory. A hard link publishes the
         # closed file in one step and never replaces a competing destination.
         with tempfile.TemporaryDirectory(dir=path.parent, prefix=".batch-proof-") as work:
-            staged = Path(work) / "requests"
+            staged = Path(work) / "rows"
             with open(staged, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
                 out.writelines(rows)
                 out.flush()
@@ -163,21 +166,14 @@ def write_prepared(path, rows):
     except FileExistsError:
         raise Invalid("destination_exists", "destination") from None
     except OSError:
-        raise Invalid("prepare_write_failed", "destination") from None
+        raise Invalid(error, "destination") from None
 
 
 def new_file(path, rows):
-    """Create a private file exclusively. Never replace an existing path."""
-    try:
-        with open(path, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
-            for raw in rows:
-                out.write(raw)
-                if not raw.endswith(b"\n"):
-                    out.write(b"\n")
-    except FileExistsError:
-        raise Invalid("destination_exists", "destination") from None
-    except OSError:
-        raise Invalid("write_failed_check_for_partial_file", "destination") from None
+    # Exported JSONL needs a newline per row. Prepared jobs preserve the
+    # original file ending instead, so keep this outside publish_new().
+    lines = (raw if raw.endswith(b"\n") else raw + b"\n" for raw in rows)
+    publish_new(path, lines, error="export_write_failed")
 
 
 def index_rows(requests, results):
@@ -270,7 +266,11 @@ def reconcile(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="All file outputs need a private directory with hard link support. "
+               "An interrupted run can leave a .batch-proof- temporary directory.",
+    )
     parser.add_argument("requests", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     parser.add_argument("errors", nargs="?", type=Path)

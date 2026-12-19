@@ -154,6 +154,55 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(problem["error"], "destination_exists")
         self.assertEqual(self.dest.read_bytes(), raw)
 
+    @unittest.skipUnless(sys.platform.startswith(("linux", "darwin")), "POSIX file size limit")
+    def test_short_writes_leave_no_partial_exports(self):
+        keys = [str(i) for i in range(100)]
+        (self.cwd / "request").write_bytes(encode(map(req, keys)))
+        run = ("import resource,runpy,sys; "
+               "resource.setrlimit(resource.RLIMIT_FSIZE,(256,256)); "
+               "sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0],run_name='__main__')")
+        for option in ("--ordered", "--review", "--index"):
+            with self.subTest(option=option):
+                data = b"" if option == "--review" else encode(map(ok, keys))
+                (self.cwd / "output").write_bytes(data)
+                proc = subprocess.run(
+                    [sys.executable, "-I", "-B", "-c", run, str(CLI),
+                     "request", "output", option, self.dest.name],
+                    cwd=self.cwd, capture_output=True, timeout=10,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual(proc.stderr, b"")
+                self.assertEqual(json.loads(proc.stdout)["error"], "export_write_failed")
+                self.assertNotIn(b"private", proc.stdout)
+                self.assertEqual({p.name for p in self.cwd.iterdir()}, {"request", "output"})
+
+    def test_export_does_not_replace_a_concurrent_writer(self):
+        # Create a competitor after staging, immediately before the hard link.
+        code = """
+import os, runpy, sys
+real_link = os.link
+def compete(source, destination):
+    with open(destination, "xb") as f:
+        f.write(b"another writer")
+    real_link(source, destination)
+os.link = compete
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        (self.cwd / "request").write_bytes(encode([req("a")]))
+        (self.cwd / "output").write_bytes(encode([ok("a")]))
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", code, str(CLI),
+             "request", "output", "--index", self.dest.name],
+            cwd=self.cwd, capture_output=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(proc.stderr, b"")
+        self.assertEqual(json.loads(proc.stdout)["error"], "destination_exists")
+        self.assertEqual(self.dest.read_bytes(), b"another writer")
+        self.assertEqual({p.name for p in self.cwd.iterdir()}, {"request", "output", "export"})
+
+
     def test_index_has_no_summary_cap(self):
         requests = [req("private-" + str(i)) for i in range(50)]
         report = self.run_case(1, requests, [], [], "--index")
