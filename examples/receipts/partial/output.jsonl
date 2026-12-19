@@ -1,0 +1,2 @@
+{"custom_id":"gamma","response":{"body":{"choices":[{"finish_reason":"stop","message":{"content":"synthetic"}}],"id":"resp-gamma"},"status_code":200}}
+{"custom_id":"alpha","response":{"body":{"choices":[{"finish_reason":"stop","message":{"content":"synthetic"}}],"id":"resp-alpha"},"status_code":200}}

@@ -22,6 +22,16 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/co
 
 换成自己的数据时，按请求、输出、错误的顺序传入文件。如果有错误文件，请一起提供。[文件格式、导出和限制](docs/receipts.md#中文)。回执对得上，答案仍有可能引用错行。
 
+### 第 2 行明确失败，第 4 行还没找到回执
+
+摘要最多显示 24 个问题。需要逐行核对时，加上 `--index`。索引只保留状态、文件类别和行号，不复制请求编号、路径、提示词或回复。
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index lines.jsonl
+```
+
+退出码为 1，`lines.jsonl` 里有四行。请求 1 和 3 对应结果文件的第 2 行和第 1 行。请求 2 对应错误文件第 1 行。请求 4 暂时没有对应回执。先确认两份文件是否齐全，再决定要不要重试。
+
 ## 用浏览器核对答案和来源
 
 **草稿把野外钟写成了 1886 年。** 这个年份确实在底稿里，却属于下一行的信号灯。先看清来源为什么错，再预览只把 1886 改成 1884、故意保留错误来源编号的修正。四条都收到了，第三条仍然不能交付。

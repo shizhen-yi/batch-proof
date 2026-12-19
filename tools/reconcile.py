@@ -113,6 +113,15 @@ def new_file(path, rows):
         raise Invalid("write_failed_check_for_partial_file", "destination") from None
 
 
+def index_rows(requests, results):
+    """One line reference per request, without request IDs or payloads."""
+    for key, (line, _) in requests.items():
+        source, number, status, _ = results.get(key, (None, None, "missing", None))
+        row = {"request_line": line, "receipt_source": source,
+               "receipt_line": number, "status": status}
+        yield json.dumps(row, separators=(",", ":")).encode("ascii")
+
+
 def reconcile(args):
     requests, results = {}, {}
     ambiguous = set()
@@ -127,7 +136,11 @@ def reconcile(args):
                 entry["first"] = dict(source=first[0], line=first[1])
             notes.append(entry)
 
-    for key, line, _, raw in records(args.requests, "requests"):
+    for key, line, row, raw in records(args.requests, "requests"):
+        # Output and error files also have custom_id. Reusing one as the
+        # request manifest could otherwise make a partial batch look complete.
+        if "response" in row or "error" in row:
+            raise Invalid("receipt_in_requests", "requests", line)
         if key in requests:
             note("duplicate_request", "requests", line, ("requests", requests[key][0]))
             ambiguous.add(key)
@@ -176,6 +189,10 @@ def reconcile(args):
         new_file(args.review, review)
         written = len(review)
 
+    if args.index and not conflicts:
+        new_file(args.index, index_rows(requests, results))
+        written = len(requests)
+
     report = {"scope": "receipts_only",
               "status": "aligned" if clean else "conflict" if conflicts else "review",
               "request_ids": len(requests), "receipt_ids": len(results),
@@ -193,6 +210,8 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--ordered", type=Path, help="Write aligned responses in request order")
     group.add_argument("--review", type=Path, help="Write original requests needing manual review")
+    group.add_argument("--index", type=Path,
+                       help="Map request lines to receipt lines and status without IDs or content")
     args = parser.parse_args()
     try:
         report, code = reconcile(args)

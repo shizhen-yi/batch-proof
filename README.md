@@ -22,6 +22,16 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/co
 
 Use your own files in the same order. Include the error file if your batch has one. [Read the file format, review export and limits](docs/receipts.md). A receipt can match its ID and still contain a wrong answer.
 
+### Request 2 failed. What happened to request 4?
+
+The summary lists up to 24 issues. For a row per request, use `--index`. The file contains line numbers, source labels and status codes. It leaves out paths, IDs, prompts and replies.
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index lines.jsonl
+```
+
+Expect exit 1 and four rows in `lines.jsonl`. Requests 1 and 3 map to output lines 2 and 1. Request 2 points to error line 1. Request 4 has no matching receipt. Check whether both files are complete before you consider a retry.
+
 ## Check the answer against a source row
 
 **The draft says 1886 for the field clock.** That value is real, but belongs to the signal lamp in the next row. First see why the source is wrong, then preview a correction that changes 1886 to 1884 while deliberately leaving the source ID wrong.

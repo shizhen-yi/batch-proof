@@ -131,5 +131,49 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(r["counts"]["missing"], 100)
 
 
+    def test_result_file_is_not_a_request_manifest(self):
+        for record in (ok("a"), fail("a"), {"custom_id": "a", "error": None}):
+            report = self.run_case(2, [req("b"), record], [ok("a"), ok("b")], [], "--index")
+            self.assertEqual(report, {"error": "receipt_in_requests", "source": "requests", "line": 2})
+            self.assertFalse(self.dest.exists())
+
+    def test_index_separates_error_and_missing_without_payloads(self):
+        keys = ["private-A", "private-B", "private-C", "private-D"]
+        report = self.run_case(1, list(map(req, keys)), [ok(keys[2]), ok(keys[0])],
+                               [fail(keys[1])], "--index")
+        self.assertEqual((report["written"], report["matched"]), (4, 2))
+        raw = self.dest.read_bytes()
+        self.assertNotIn(b"private", raw)
+        self.assertEqual([json.loads(row) for row in raw.splitlines()], [
+            dict(request_line=1, receipt_source="output", receipt_line=2, status="received"),
+            dict(request_line=2, receipt_source="errors", receipt_line=1, status="error"),
+            dict(request_line=3, receipt_source="output", receipt_line=1, status="received"),
+            dict(request_line=4, receipt_source=None, receipt_line=None, status="missing"),
+        ])
+        problem = self.run_case(2, [req("a")], [ok("a")], None, "--index")
+        self.assertEqual(problem["error"], "destination_exists")
+        self.assertEqual(self.dest.read_bytes(), raw)
+
+    def test_index_has_no_summary_cap(self):
+        requests = [req("private-" + str(i)) for i in range(50)]
+        report = self.run_case(1, requests, [], [], "--index")
+        self.assertEqual((len(report["issues"]), report["issues_omitted"]), (24, 26))
+        self.assertEqual(len(self.dest.read_bytes().splitlines()), 50)
+
+    def test_clean_index_and_conflict_lock(self):
+        a = req("a")
+        for requests, output, errors in [
+            ([a, a], [ok("a")], []), ([a], [ok("b")], []),
+            ([a], [ok("a"), ok("a")], []), ([a], [ok("a")], [fail("a")]),
+            ([a], [], [ok("a")]),
+        ]:
+            report = self.run_case(1, requests, output, errors, "--index")
+            self.assertEqual((report["status"], report["written"]), ("conflict", 0))
+            self.assertFalse(self.dest.exists())
+        report = self.run_case(0, [a], [ok("a")], [], "--index")
+        self.assertEqual((report["written"], json.loads(self.dest.read_bytes())["status"]),
+                         (1, "received"))
+
+
 if __name__ == "__main__":
     unittest.main()
