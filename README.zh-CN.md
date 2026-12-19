@@ -2,6 +2,28 @@
 
 [在线体验](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [下载离线文件](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
 
+## 三条请求，三条回执，为什么还少一条？
+
+请求是 `a、b、c`，结果文件里有 `c、a`，错误文件里又有 `a`。只数行数会漏掉 `b`，每个编号只留最后一条会掩盖 `a` 的冲突。
+
+在仓库根目录用 Python 3.9 或更新版本运行下面的示例。脚本读取本地 [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) 格式的 JSONL 文件，无需安装依赖、联网或填写密钥。
+
+```sh
+python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/output.jsonl examples/receipts/errors.jsonl
+```
+
+预期退出码为 **1**。报告中 `cross_file_duplicate` 和 `missing` 各一条。只有 `c` 收到唯一可用的回执。终端只给出类型、行号和数量，不显示编号、提示词和回答。
+
+试试完整但乱序的结果。下面的命令按请求顺序把原始结果行写入新文件。
+
+```sh
+python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/complete.jsonl --ordered ordered.jsonl
+```
+
+换成自己的数据时，按请求、输出、错误的顺序传入文件。如果有错误文件，请一起提供。[文件格式、导出和限制](docs/receipts.md#中文)。回执对得上，答案仍有可能引用错行。
+
+## 用浏览器核对答案和来源
+
 **草稿把野外钟写成了 1886 年。** 这个年份确实在底稿里，却属于下一行的信号灯。先看清来源为什么错，再预览只把 1886 改成 1884、故意保留错误来源编号的修正。四条都收到了，第三条仍然不能交付。
 
 ![野外钟与信号灯对应不同来源行](docs/source-trace-zh.png)

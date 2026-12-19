@@ -15,6 +15,7 @@ jobs:
           node-version: '22'
       - name: Check data and build offline edition
         run: |
+          python3 -I -B tests/test_reconcile.py
           node --test tests/*.test.cjs
           python3 tools/standalone.py ../Batch-Proof.html
           test -s ../Batch-Proof.html

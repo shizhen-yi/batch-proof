@@ -1,0 +1,47 @@
+# Reconcile a batch on disk
+
+[中文](#中文) · [Runnable example](../README.md) · [Script](../tools/reconcile.py) · [Tests](../tests/test_reconcile.py)
+
+Use Python 3.9+ on local copies of a finished batch. The script never submits requests or calls a service.
+
+```text
+python3 tools/reconcile.py REQUESTS OUTPUT [ERRORS] [--ordered NEW_FILE | --review NEW_FILE]
+```
+
+Use the files from **one job**. Include its error file if it exists. With no successes, use an empty output file. Matching uses exact `custom_id` strings, including case and spaces. Reusing IDs across jobs can make unrelated responses look like a match.
+
+The reader expects UTF-8 JSONL with one object per line. Every object needs a nonblank string `custom_id`. Results follow the [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch). Each has an explicit error or a response with an integer `status_code`. Other envelopes, including Anthropic Message Batches, need a separate reader. The [small fixtures](../examples/receipts/) omit service parameters and are for local tests only.
+
+| Exit | Status | What happens |
+| --- | --- | --- |
+| 0 | `aligned` | Every request has one matching result with a 2xx response and a nonempty body object, without a recognized failure signal. Only `--ordered` writes. |
+| 1 | `review` | At least one result is missing or flagged. Only `--review` writes, copying those original requests in input order. |
+| 1 | `conflict` | Duplicate request, repeated receipt, unexpected ID or a success response in the errors file. Neither export runs. |
+| 2 | Input or file error | Check the source and line in the error report. Fix malformed data, duplicate JSON keys or file access first. After a failed write, check for a partial destination. |
+
+A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The first 24 diagnostics use one-based line numbers. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
+
+`receipts_only` means the script checks delivery and selected explicit failure signals. These include status 0, non-2xx responses, errors, incomplete status, length limits, filtering and refusals in common choices or output parts. It checks every choice. It does not validate all provider schemas or decide whether a model gave a correct or useful answer. An unfamiliar body can pass. The browser's [source-row check](engine.md) is a separate exercise.
+
+**Keep exports private.** Diagnostics omit the text and IDs. Exported files contain raw data. The script keeps indexes in memory. Export mode also holds the relevant original lines in memory. It preserves the original bytes, adding a final newline if needed. It creates a new file exclusively and will never overwrite a file. If no export is allowed, no destination is opened. Check `written` before using a file from a previous run.
+
+Inspect each review row before deciding whether to resubmit anything. An omitted error file can look like missing results. A retry can cost money, repeat an action, or hit the same limit.
+
+## 中文
+
+用 Python 3.9 或更高版本，在本地检查同一批任务的请求、结果和错误文件。脚本不联网，不重发任务。用法和参数顺序见页首。[运行示例](../README.zh-CN.md)
+
+文件采用 UTF-8 JSONL，每行一个对象。每条记录都要有非空字符串 `custom_id`。区分大小写和空格。如果有错误文件，请一并传入。全部失败时可以传入空的结果文件。这里读取 OpenAI Batch 风格的回执。错误信息和结果至少需要提供一项，结果里的 `status_code` 必须是整数。样例省略了服务参数，仅用于本地测试。
+
+| 退出码 | 状态 | 如何处理 |
+| --- | --- | --- |
+| 0 | `aligned` | 每条请求都有唯一对应的 2xx 结果，正文为非空对象，未发现已知失败信号。此时 `--ordered` 可按请求顺序写出原始结果。 |
+| 1 | `review` | 有缺失或异常。`--review` 只写出需要复查的原始请求，保留原顺序。 |
+| 1 | `conflict` | 请求编号重复、回执重复、出现多余编号，或错误文件中有成功结果。两种导出都会暂停。 |
+| 2 | 数据或文件错误 | 检查行号、重复 JSON 字段、文件权限和目标路径。写盘中断时可能留有不完整文件。 |
+
+同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。只显示前 24 条定位信息，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
+
+`receipts_only` 只核对回执和部分明确的异常信号，包括状态码 0、非 2xx、未完成、截断、过滤和拒绝。每个候选回答都会检查。陌生的正文结构可能通过，内容是否正确仍需人工判断。如果把不同批次的同名编号放在一起，可能错配。浏览器里的展签来源核对是另一项独立练习。
+
+**导出文件含原文，请妥善保管。** 默认报告隐藏编号及内容。脚本在内存中保存索引，导出时还会保留所需原始行。写出时只在行尾缺少换行时补齐。仅创建新文件，绝不覆盖。未触发导出时不会打开目标路径，请检查 `written` 字段，避免误用旧文件。复查清单不能直接用来自动重试。重发可能产生费用、重复执行或再次触发同一个限制。

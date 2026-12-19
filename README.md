@@ -2,6 +2,28 @@
 
 [Try in your browser](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Download the offline HTML](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
 
+## Three requests, three receipts. Which one is missing?
+
+Your requests were `a, b, c`. The output contains `c, a`. The error file also contains `a`. If you keep the last result for each ID, you lose a conflict. If you count lines, you miss the gap.
+
+Run this from the repository root with Python 3.9+ and no extra packages. It reads local [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) style JSONL files. No API key or network needed.
+
+```sh
+python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/output.jsonl examples/receipts/errors.jsonl
+```
+
+Expect exit **1**, one `cross_file_duplicate` and one `missing`. Only `c` has an unambiguous response. The report points to the lines in each file and leaves out IDs, prompts and answers.
+
+Try a complete batch returned out of order. This creates a new file with the original response lines in request order.
+
+```sh
+python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/complete.jsonl --ordered ordered.jsonl
+```
+
+Use your own files in the same order. Include the error file if your batch has one. [Read the file format, review export and limits](docs/receipts.md). A receipt can match its ID and still contain a wrong answer.
+
+## Check the answer against a source row
+
 **The draft says 1886 for the field clock.** That value is real, but belongs to the signal lamp in the next row. First see why the source is wrong, then preview a correction that changes 1886 to 1884 while deliberately leaving the source ID wrong.
 
 ![The field clock and signal lamp are two different source rows](docs/source-trace-en.png)

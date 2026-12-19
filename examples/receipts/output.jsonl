@@ -1,0 +1,2 @@
+{"custom_id":"c","response":{"status_code":200,"body":{"choices":[{"message":{"content":"C"},"finish_reason":"stop"}]}},"error":null}
+{"custom_id":"a","response":{"status_code":200,"body":{"choices":[{"message":{"content":"A"},"finish_reason":"stop"}]}},"error":null}
