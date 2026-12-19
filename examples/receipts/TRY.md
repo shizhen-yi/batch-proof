@@ -1,0 +1,54 @@
+# Four requests, three receipts
+
+[中文](#中文) · [All options](https://github.com/shizhen-yi/batch-proof/blob/main/docs/receipts.md)
+
+Use Python 3.9+ in the folder containing `tools` and `examples`. No extra packages or API key. These tiny files are synthetic and omit service parameters. Keep them offline. For file outputs, use a private folder with hard link support and new filenames.
+
+## Find the gap
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index lines.jsonl
+```
+
+Expect exit code **1** (`review`) and `written` equal to **4**. Open `lines.jsonl`.
+
+| Request line | Receipt | Status |
+| --- | --- | --- |
+| 1 | output line 2 | `received` |
+| 2 | errors line 1 | `error` |
+| 3 | output line 1 | `received` |
+| 4 | none | `missing` |
+
+Line 2 failed. Line 4 has no receipt in these files. Check the provider’s final job status before considering a retry.
+
+## What happens if you mix jobs?
+
+Two jobs can both call the first request `alpha`. If the files get mixed up, an ID match alone can look convincing. Give each new, **unsent** run its own IDs.
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl --prepare fresh.jsonl
+```
+
+Expect exit **0**, `prepared` and four rows. This creates a private copy including the original prompts. It sends nothing. Now deliberately pair the fresh copy with the *old* receipts.
+
+```sh
+python3 tools/reconcile.py fresh.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index wrong-job.jsonl
+```
+
+Expect exit **1**, `conflict`, zero matches and no new file. In a real submission, keep the exact file you submitted and use it again for reconciliation. Never regenerate IDs for a submitted job. Verify the file references and the answers yourself.
+
+If a file operation fails (exit **2**), stop and check the error. Existing files stay in place. Use fresh output names for another run.
+
+## 中文
+
+进入同时包含 `tools` 和 `examples` 的目录，使用 Python 3.9 或更新版本。无需联网、密钥或其他依赖。样例缺少实际服务参数，仅用于本地练习。输出文件请放在支持硬链接的私有目录，并使用新文件名。
+
+依次运行上面三个命令。
+
+1. 第一个命令生成 `lines.jsonl`。退出码 **1**，状态为 `review`，共四行。请求 1 和 3 分别在结果文件第 2、1 行。请求 2 失败，错误在错误文件第 1 行。请求 4 缺少回执，是否需要重试还得先查任务最终状态。
+2. 第二个命令给尚未提交的新任务分配独立编号，生成 `fresh.jsonl`。退出码 **0**，状态为 `prepared`。副本含原始提示词，不要分享。命令只在本地写文件。
+3. 第三个命令故意把新编号与旧回执放在一起。退出码 **1**，状态为 `conflict`，匹配数为 0，不会创建 `wrong-job.jsonl`。
+
+两个批次若都从 `alpha` 开始编号，拿错文件也可能匹配。真实任务请保留提交时的那份文件，核对时原样使用。已经提交的任务不要重新编号。请另行核对任务对应的文件和回答内容。
+
+若退出码为 **2**，请先检查错误。程序不会覆盖已有文件，重试时请换新文件名。

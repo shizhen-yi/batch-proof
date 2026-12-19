@@ -20,6 +20,8 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/ou
 
 Expect exit **1**, one `cross_file_duplicate` and one `missing`. Only `c` has an unambiguous response. The report points to the lines in each file and leaves out IDs, prompts and answers.
 
+[Try mixing receipts from two runs](examples/receipts/TRY.md). Every CLI file output needs a private directory with hard link support and a new filename.
+
 Try a complete batch returned out of order. This creates a new file with the original response lines in request order.
 
 ```sh

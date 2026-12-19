@@ -20,6 +20,8 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/ou
 
 预期退出码为 **1**。报告中 `cross_file_duplicate` 和 `missing` 各一条。只有 `c` 收到唯一可用的回执。终端只给出类型、行号和数量，不显示编号、提示词和回答。
 
+[用四条请求试一次错批检查](examples/receipts/TRY.md#中文)。所有命令行输出文件都需要支持硬链接的私有目录和新文件名。
+
 试试完整但乱序的结果。下面的命令按请求顺序把原始结果行写入新文件。
 
 ```sh
