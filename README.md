@@ -1,6 +1,10 @@
 # Batch Proof
 
-[Try in your browser](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Download the offline HTML](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
+[Check batch receipts](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html) · [Try a source-row check](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Offline editions](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
+
+Select **Try 4 requests**. Request 2 failed. Request 4 has no receipt. Save the line index to see where each result went. To check your own batch, open [receipts.html](receipts.html) locally and pick the requests, output and optional error file. No API key, uploads or retries.
+
+The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. The index leaves out IDs and content. Conflicts block export. Check answer quality separately. Use the Python script below for larger batches.
 
 ## Three requests, three receipts. Which one is missing?
 

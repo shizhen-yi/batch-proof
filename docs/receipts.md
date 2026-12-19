@@ -2,6 +2,14 @@
 
 [中文](#中文) · [Runnable example](../README.md) · [Script](../tools/reconcile.py) · [Tests](../tests/test_reconcile.py)
 
+### Check a small batch in a browser
+
+Open [receipts.html](../receipts.html) locally. The page works offline and uses the same line-index format as `--index`. Select files from one job and choose **Check receipts**. The two examples clear the current selection. Up to 24 issues appear, including references back to the first occurrence of a duplicate. Save the full index when there is no conflict. Changing files or pressing **Reset** clears the previous index.
+
+The browser accepts up to 8 MiB combined, 20,000 lines per file and 96 nesting levels. Use the CLI for larger jobs, ordered output or raw review rows. To compare browser and CLI behavior locally, run `python3 -I -B tests/test_browser_receipts.py` from the project root with Node.js 22 installed.
+
+### Check files with Python
+
 Use Python 3.9+ on local copies of a finished batch. The script never submits requests or calls a service.
 
 ```text
@@ -39,6 +47,8 @@ For the [four-request example](../examples/receipts/partial), the two rows that 
 Inspect each review row before deciding whether to resubmit anything. An omitted error file can look like missing results. A retry can cost money, repeat an action, or hit the same limit.
 
 ## 中文
+
+在本地打开 [receipts.html](../receipts.html)，切到中文，选择同一批任务的文件，点“核对回执”。最多显示 24 个问题。无冲突时可导出完整行号表，格式与 `--index` 相同。更换文件、打开示例或清空后，旧索引会失效。浏览器版合计限 8 MiB，每份文件限 2 万行，最多嵌套 96 层。更大的批次、按顺序整理的原始回执和复查请求请用命令行处理。
 
 用 Python 3.9 或更高版本，在本地检查同一批任务的请求、结果和错误文件。脚本不联网，不重发任务。用法和参数顺序见页首。[运行示例](../README.zh-CN.md)
 

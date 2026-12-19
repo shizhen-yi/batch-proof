@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Batch Proof · Check OpenAI Batch receipts</title>
+<meta name="description" content="Match local OpenAI Batch JSONL files by custom_id. Locate missing, duplicate and failed results and save a line index without prompts or IDs.">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f8f6ee;--ink:#1f2826;--dim:#545a52;--rule:#c1bfb2;--dark:#054f45;--red:#9e331c;--mono:"SFMono-Regular",Consolas,Menlo,monospace}
+body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+main{width:min(1080px,90%);margin:auto;padding:18px 0 32px}
+header,footer,.samples,.actions,.docket{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:14px;gap:20px}
+header span,footer,.tag,.slot,#gate{font:600 13px/1.35 var(--mono);letter-spacing:.04em}
+header span{font-weight:400;color:var(--dim)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:20px}
+.brand i{display:block;width:25px;height:24px;background:repeating-linear-gradient(90deg,var(--dark) 0 3px,transparent 3px 6px);transform:skew(-14deg)}
+h1,h2,h3,p,ol,dl,dd{margin:0}
+h1,h2{font:500 1em/1.08 Georgia,"Songti SC",serif;letter-spacing:-.04em}
+h1{font-size:clamp(40px,6vw,72px);margin:9px 0 14px;text-wrap:balance}
+h2{font-size:clamp(29px,3vw,38px)}
+h3{font-size:16px}
+:lang(zh) h1,:lang(zh) h2{letter-spacing:0;line-height:1.25;font-weight:650}
+p{max-width:74ch;overflow-wrap:anywhere}
+button,summary,input{font:inherit;cursor:pointer;touch-action:manipulation}
+button{min-height:46px;min-width:46px;background:transparent;border:1px solid #72766d;color:var(--ink);border-radius:3px;padding:9px 15px;font-weight:600;font-size:15px}
+button:disabled{border-style:dashed;cursor:default;color:var(--dim)}
+button:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid #066da6;outline-offset:3px}
+button:hover:not(:disabled),label:hover{background:#e9e7dc}
+button.primary,#save:enabled{color:#fff;border-color:var(--dark);background:var(--dark)}
+button.primary:hover:enabled,#save:hover:enabled{background:#083e35}
+#lang{margin-left:auto;padding-inline:17px}
+.opening{padding:34px 0 28px;border-bottom:1px solid}
+.opening p:not(.tag,.fine){font-size:18px}
+.tag{color:var(--dark);text-transform:uppercase}
+.samples{margin-top:20px}
+.bench{display:grid;grid-template-columns:41% 1fr;gap:6%;padding:32px 0;align-items:start}
+.bench section{min-width:0}
+.summary,#explain{margin:12px 0 18px}
+#files{border-top:1px solid var(--rule)}
+label{display:flex;align-items:center;position:relative;gap:16px;min-height:82px;border-bottom:1px solid var(--rule);padding:10px 4px}
+label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;min-width:0}
+label b{margin-left:auto;font-size:21px;color:var(--dark)}
+label small{display:block;margin-top:2px;color:var(--dim);font-size:14px}
+.slot{font-size:15px;color:var(--dim)}
+.actions{margin-top:18px}
+#run{flex:1}
+.fine,footer{color:var(--dim);font-size:14px}
+.fine{margin-top:10px}
+#result{background:#fffefa;padding:24px 26px 28px;border-top:4px solid var(--ink);border-bottom:1px solid var(--rule);box-shadow:0 4px 0 -1px #ece8d9}
+.docket{display:flex;justify-content:space-between;padding-bottom:16px;margin-bottom:20px;border-bottom:1px dashed var(--rule)}
+#gate{padding:4px 7px;border:2px solid currentColor;text-transform:uppercase;color:var(--dark)}
+#result:is([data-state=invalid],[data-state=conflict]) #gate{color:var(--red)}
+#result[data-state=idle] #gate{color:var(--dim)}
+#counts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-block:1px solid;padding:14px 0}
+dt{font-size:14px;color:var(--dim)}
+dd{font:500 36px/1.2 var(--mono);margin-top:4px}
+#details{margin-top:22px}
+#issues{list-style:none;padding:0}
+li{padding:10px 0;border-bottom:1px solid var(--rule);display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap}
+li b{font-size:15px;color:var(--red)}
+li span{font:14px/1.5 var(--mono);overflow-wrap:anywhere}
+details{border-block:1px solid;padding:6px 0}
+details p{margin:0 0 14px}
+summary{padding:12px 0;font-weight:650;min-height:46px}
+footer{justify-content:space-between;margin-top:18px;font-size:12px}
+@media(max-width:820px){
+  .bench{grid-template-columns:1fr;gap:26px;padding:26px 0}
+  header span{display:none}
+  #result{padding:18px}
+  #counts{gap:7px}
+  #result:focus-within{scroll-margin-top:12px}
+}
+@media(max-width:480px){
+  header{gap:8px;padding-bottom:10px}
+  .samples button{flex:1 0 100%}
+  .samples{gap:8px}
+  .opening{padding:26px 0 22px}
+  .opening p:not(.tag,.fine){font-size:16px}
+  label{gap:10px}
+  #result{padding-inline:14px}
+  #counts dt{font-size:13px}
+  dd{font-size:clamp(19px,6vw,28px)}
+  li{display:block}
+  li span{display:block;margin-top:4px}
+}
+@media(forced-colors:active){#gate,button,label{border:1px solid ButtonText}}
+</style>
+</head>
+<body>
+<main>
+  <header><div class="brand"><i aria-hidden="true"></i>Batch Proof</div><span data-text="edition"></span><button id="lang">中文</button></header>
+  <section class="opening">
+    <p class="tag" data-text="tag"></p>
+    <h1 data-text="headline">Which requests came back?</h1>
+    <p data-text="lead"></p>
+    <div class="samples">
+      <button id="partial" data-text="partial"></button>
+      <button id="conflict" data-text="conflict"></button>
+    </div>
+    <p id="sampleNote" class="fine" hidden data-text="sampleNote"></p>
+    <noscript>Enable JavaScript to run this file locally. 请启用 JavaScript 后在本地打开。</noscript>
+  </section>
+  <div class="bench">
+    <section id="sources" aria-labelledby="sourceTitle">
+      <h2 id="sourceTitle" data-text="sourceTitle"></h2>
+      <p class="summary" data-text="sameJob"></p>
+      <div id="files">
+        <label><span class="slot">01</span><span><strong id="requestsLabel" data-text="requests"></strong><small role="status" aria-live="polite" id="requestsState"></small></span>
+          <input type="file" id="requests" aria-labelledby="requestsLabel" aria-describedby="requestsState fileLimit" accept=".jsonl,.ndjson,.txt,application/x-ndjson"><b aria-hidden="true">＋</b></label>
+        <label><span class="slot">02</span><span><strong id="outputLabel" data-text="output"></strong><small role="status" aria-live="polite" id="outputState"></small></span>
+          <input type="file" id="output" aria-labelledby="outputLabel" aria-describedby="outputState fileLimit" accept=".jsonl,.ndjson,.txt,application/x-ndjson"><b aria-hidden="true">＋</b></label>
+        <label><span class="slot">03</span><span><strong id="errorsLabel" data-text="errors"></strong><small role="status" aria-live="polite" id="errorsState"></small></span>
+          <input type="file" id="errors" aria-labelledby="errorsLabel" aria-describedby="errorsState fileLimit" accept=".jsonl,.ndjson,.txt,application/x-ndjson"><b aria-hidden="true">＋</b></label>
+      </div>
+      <div class="actions"><button id="run" data-text="run" class="primary"></button><button id="reset" data-text="reset"></button></div>
+      <p class="fine" id="fileLimit" data-text="limit"></p>
+    </section>
+    <section id="result" data-state="idle" aria-labelledby="summaryTitle">
+      <div class="docket"><span id="source" class="tag"></span><span id="gate"></span></div>
+      <h2 tabindex="-1" id="summaryTitle"></h2>
+      <p role="status" id="explain"></p>
+      <div id="outcome" hidden>
+        <dl id="counts"></dl>
+        <div class="actions"><button id="save" data-text="save" disabled></button></div>
+        <p class="fine" id="why"></p>
+      </div>
+      <div id="details" hidden>
+        <h3 id="traceTitle"></h3>
+        <ol id="issues"></ol>
+        <p class="fine" id="omitted"></p>
+      </div>
+    </section>
+  </div>
+  <details>
+    <summary data-text="help"></summary>
+    <p data-text="help1"></p><p data-text="help2"></p><p data-text="help3"></p>
+  </details>
+  <footer><span data-text="footer"></span><span>Batch Proof / JSONL</span></footer>
+</main>
+<script id="receipt-core">
+/* Offline Batch JSONL receipt reconciliation. No I/O, network, or dependencies. */
+(function (root) {
+  "use strict";
+  // Keep the JSON number token type. Python rejects 200.0 and 2e2 as HTTP
+  // status codes even though both evaluate to the number 200 in JavaScript.
+  var NUM = Symbol("json-number");
+  var MAX_DEPTH = 96;
+
+  function fail(code, source, line) {
+    var out = { error: code, source: source };
+    out.line = line === undefined ? null : line;
+    return { report: out, index: [], code: 2 };
+  }
+  function isObj(x) {
+    return x !== null && typeof x === "object" && !Array.isArray(x) && !x[NUM];
+  }
+  function has(o, k) {
+    return Object.prototype.hasOwnProperty.call(o, k);
+  }
+  function val(x) {
+    return x && x[NUM] ? x.value : x;
+  }
+  function pyTruthy(x) {
+    x = val(x);
+    if (x === null || x === false || x === 0 || x === "") return false;
+    if (Array.isArray(x) || isObj(x)) return Object.keys(x).length !== 0;
+    return true;
+  }
+  function unpaired(s) {
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) {
+        if (i + 1 >= s.length || s.charCodeAt(i + 1) < 0xdc00 || s.charCodeAt(i + 1) > 0xdfff)
+          return true;
+        i++;
+      } else if (c >= 0xdc00 && c <= 0xdfff) return true;
+    }
+    return false;
+  }
+
+  // Python str.strip() treats these code points as whitespace. JS trim()
+  // would drop U+FEFF and miss U+0085 and four control characters.
+  function blank(key) {
+    return /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u.test(
+      key,
+    );
+  }
+
+  // Parse keys before values so nested duplicate keys cannot disappear.
+  // JSON.parse alone would silently use the last duplicate value.
+  function Parser(text) {
+    this.s = text;
+    this.i = 0;
+    this.n = text.length;
+  }
+  Parser.prototype.ws = function () {
+    while (this.i < this.n && /[\x20\x09\x0a\x0d]/.test(this.s[this.i])) this.i++;
+  };
+  Parser.prototype.value = function (depth) {
+    this.ws();
+    if (this.i >= this.n) throw Error("eof");
+    var c = this.s[this.i];
+    if (depth >= MAX_DEPTH && (c === "{" || c === "[")) throw Error("depth");
+    if (c === "{") return this.object(depth + 1);
+    if (c === "[") return this.array(depth + 1);
+    if (c === '"') return this.string();
+    if (this.s.slice(this.i, this.i + 4) === "true") {
+      this.i += 4;
+      return true;
+    }
+    if (this.s.slice(this.i, this.i + 5) === "false") {
+      this.i += 5;
+      return false;
+    }
+    if (this.s.slice(this.i, this.i + 4) === "null") {
+      this.i += 4;
+      return null;
+    }
+    return this.number();
+  };
+  Parser.prototype.string = function () {
+    var start = this.i,
+      escaped = false;
+    this.i++;
+    while (this.i < this.n) {
+      var c = this.s[this.i++];
+      if (c === '"' && !escaped) {
+        var raw = this.s.slice(start, this.i);
+        var result = JSON.parse(raw);
+        return result;
+      }
+      if (c === "\\" && !escaped) escaped = true;
+      else escaped = false;
+    }
+    throw Error("string");
+  };
+  Parser.prototype.number = function () {
+    var rest = this.s.slice(this.i);
+    var m = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(rest);
+    if (!m) throw Error("value");
+    this.i += m[0].length;
+    var num = Number(m[0]);
+
+    return { [NUM]: true, value: num, integer: /^[+-]?\d+$/.test(m[0]) };
+  };
+  Parser.prototype.array = function (depth) {
+    var a = [];
+    this.i++;
+    this.ws();
+    if (this.s[this.i] === "]") {
+      this.i++;
+      return a;
+    }
+    while (true) {
+      a.push(this.value(depth));
+      this.ws();
+      if (this.s[this.i] === "]") {
+        this.i++;
+        return a;
+      }
+      if (this.s[this.i] !== ",") throw Error("array");
+      this.i++;
+      this.ws();
+      if (this.s[this.i] === "]") throw Error("array");
+    }
+  };
+  Parser.prototype.object = function (depth) {
+    var o = Object.create(null);
+    this.i++;
+    this.ws();
+    if (this.s[this.i] === "}") {
+      this.i++;
+      return o;
+    }
+    while (true) {
+      this.ws();
+      if (this.s[this.i] !== '"') throw Error("key");
+      var key = this.string();
+      this.ws();
+      if (this.s[this.i] !== ":") throw Error("colon");
+      this.i++;
+      if (has(o, key)) throw Error("duplicate");
+      o[key] = this.value(depth);
+      this.ws();
+      if (this.s[this.i] === "}") {
+        this.i++;
+        return o;
+      }
+      if (this.s[this.i] !== ",") throw Error("object");
+      this.i++;
+      this.ws();
+      if (this.s[this.i] === "}") throw Error("object");
+    }
+  };
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  function parseLine(bytes, source, line) {
+    var text;
+    try {
+      text = decoder.decode(bytes);
+    } catch (_) {
+      throw { code: "invalid_json", source: source, line: line };
+    }
+    try {
+      var p = new Parser(text),
+        row = p.value(0);
+      p.ws();
+      if (p.i !== p.n) throw Error("trailing");
+      if (!isObj(row)) throw { code: "invalid_record", source: source, line: line };
+      var key = row.custom_id;
+      if (typeof key !== "string" || blank(key) || unpaired(key))
+        throw { code: "invalid_id", source: source, line: line };
+      return { key: key, row: row };
+    } catch (e) {
+      if (e && e.code) throw e;
+      throw { code: "invalid_json", source: source, line: line };
+    }
+  }
+  function eachRecord(bytes, source, cb) {
+    var start = 0,
+      line = 1;
+    for (var i = 0; i <= bytes.length; i++) {
+      if (i === bytes.length || bytes[i] === 10) {
+        if (i > start || i < bytes.length)
+          cb(parseLine(bytes.subarray(start, i), source, line), line);
+        start = i + 1;
+        line++;
+      }
+    }
+  }
+  function receipt(row, source, line) {
+    if (has(row, "error") && row.error !== null) return "error";
+    var response = row.response;
+    if (
+      !isObj(response) ||
+      !response.status_code ||
+      !response.status_code[NUM] ||
+      !response.status_code.integer
+    )
+      throw { code: "invalid_response", source: source, line: line };
+    var status = response.status_code.value;
+    if (!(status >= 200 && status < 300)) return "http_failure";
+    if (source === "errors") return "unexpected_success_in_errors";
+    var body = response.body;
+    if (!isObj(body) || Object.keys(body).length === 0) return "empty_body";
+    if (has(body, "error") && body.error !== null) return "error";
+    if (has(body, "status") && val(body.status) !== "completed") return "incomplete";
+    if (has(body, "incomplete_details") && pyTruthy(body.incomplete_details)) return "incomplete";
+    if (has(body, "refusal") && pyTruthy(body.refusal)) return "refusal";
+    if (has(body, "choices")) {
+      var choices = body.choices;
+      if (!Array.isArray(choices) || choices.length === 0) return "empty_choices";
+      for (var i = 0; i < choices.length; i++) {
+        var choice = choices[i];
+        if (!isObj(choice)) return "invalid_choice";
+        var reason = has(choice, "finish_reason") ? val(choice.finish_reason) : undefined;
+        if (reason === "length" || reason === "content_filter") return reason;
+        var msg = choice.message;
+        if (isObj(msg) && has(msg, "refusal") && pyTruthy(msg.refusal)) return "refusal";
+      }
+    }
+    if (has(body, "output")) {
+      var outputs = body.output;
+      if (!Array.isArray(outputs) || outputs.length === 0) return "empty_output";
+      for (var j = 0; j < outputs.length; j++) {
+        var item = outputs[j];
+        if (!isObj(item)) return "invalid_output";
+        if (has(item, "status") && val(item.status) !== "completed") return "incomplete";
+        var parts = has(item, "content") ? item.content : [];
+        if (Array.isArray(parts))
+          for (var k = 0; k < parts.length; k++) {
+            var part = parts[k];
+            if (
+              isObj(part) &&
+              ((has(part, "type") && val(part.type) === "refusal") ||
+                (has(part, "refusal") && pyTruthy(part.refusal)))
+            )
+              return "refusal";
+          }
+      }
+    }
+    return "received";
+  }
+  function reconcile(input) {
+    if (
+      !input ||
+      !(input.requests instanceof Uint8Array) ||
+      !(input.output instanceof Uint8Array) ||
+      (input.errors !== undefined && !(input.errors instanceof Uint8Array))
+    )
+      return fail("invalid_input", "input");
+    var requests = new Map(),
+      results = new Map(),
+      ambiguous = new Set(),
+      counts = Object.create(null),
+      notes = [];
+    function note(kind, source, line, first) {
+      counts[kind] = (counts[kind] || 0) + 1;
+      if (notes.length < 24) {
+        var e = { reason: kind, source: source, line: line };
+        if (first) e.first = { source: first[0], line: first[1] };
+        notes.push(e);
+      }
+    }
+    try {
+      eachRecord(input.requests, "requests", function (parsed, line) {
+        var row = parsed.row,
+          key = parsed.key;
+        if (has(row, "response") || has(row, "error"))
+          throw { code: "receipt_in_requests", source: "requests", line: line };
+        if (requests.has(key)) {
+          var old = requests.get(key);
+          note("duplicate_request", "requests", line, ["requests", old.line]);
+          ambiguous.add(key);
+        } else requests.set(key, { line: line });
+      });
+      if (requests.size === 0) throw { code: "empty_requests", source: "requests" };
+      [
+        ["output", input.output],
+        ["errors", input.errors],
+      ].forEach(function (pair) {
+        if (!pair[1]) return;
+        eachRecord(pair[1], pair[0], function (parsed, line) {
+          var key = parsed.key,
+            reason = receipt(parsed.row, pair[0], line);
+          if (!requests.has(key)) note("unexpected", pair[0], line);
+          if (results.has(key)) {
+            var first = results.get(key);
+            note(
+              first.source === pair[0] ? "duplicate_receipt" : "cross_file_duplicate",
+              pair[0],
+              line,
+              [first.source, first.line],
+            );
+            ambiguous.add(key);
+          } else results.set(key, { source: pair[0], line: line, reason: reason });
+        });
+      });
+    } catch (e) {
+      return fail(e.code || "invalid_json", e.source || "requests", e.line);
+    }
+    var matched = 0,
+      review = 0;
+    requests.forEach(function (req, key) {
+      if (ambiguous.has(key)) return;
+      if (!results.has(key)) {
+        note("missing", "requests", req.line);
+        review++;
+      } else {
+        var r = results.get(key);
+        if (r.reason === "received") matched++;
+        else {
+          note(r.reason, r.source, r.line, ["requests", req.line]);
+          review++;
+        }
+      }
+    });
+    var conflicts =
+      ambiguous.size > 0 || !!counts.unexpected || !!counts.unexpected_success_in_errors;
+    var clean = !conflicts && review === 0,
+      total = 0;
+    Object.keys(counts).forEach(function (k) {
+      total += counts[k];
+    });
+    var report = {
+      scope: "receipts_only",
+      status: clean ? "aligned" : conflicts ? "conflict" : "review",
+      request_ids: requests.size,
+      receipt_ids: results.size,
+      matched: matched,
+      ambiguous_ids: ambiguous.size,
+      review_rows: review,
+      written: 0,
+      counts: counts,
+      issues: notes,
+      issues_omitted: total - notes.length,
+    };
+    var index = [];
+    if (!conflicts) {
+      requests.forEach(function (req, key) {
+        var r = results.get(key);
+        index.push({
+          request_line: req.line,
+          receipt_source: r ? r.source : null,
+          receipt_line: r ? r.line : null,
+          status: r ? r.reason : "missing",
+        });
+      });
+      report.written = requests.size;
+    }
+    return { report: report, index: index, code: clean ? 0 : 1 };
+  }
+  root.BatchReceipts = { reconcile: reconcile };
+})(globalThis);
+</script>
+<script>
+(() => {
+  'use strict';
+  const id = key => document.getElementById(key);
+  const fields = ['requests', 'output', 'errors'];
+  const examples = {
+  "partial": {
+    "requests": "{\"custom_id\":\"alpha\",\"body\":{\"input\":\"Copy alpha\"}}\n{\"custom_id\":\"beta\",\"body\":{\"input\":\"Copy beta\"}}\n{\"custom_id\":\"gamma\",\"body\":{\"input\":\"Copy gamma\"}}\n{\"custom_id\":\"delta\",\"body\":{\"input\":\"Copy delta\"}}\n",
+    "output": "{\"custom_id\":\"gamma\",\"response\":{\"body\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"synthetic\"}}],\"id\":\"resp-gamma\"},\"status_code\":200}}\n{\"custom_id\":\"alpha\",\"response\":{\"body\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"synthetic\"}}],\"id\":\"resp-alpha\"},\"status_code\":200}}\n",
+    "errors": "{\"custom_id\":\"beta\",\"error\":{\"code\":\"rate_limited\",\"message\":\"fictional provider failure\"}}\n"
+  },
+  "conflict": {
+    "requests": "{\"custom_id\":\"a\",\"body\":{\"input\":\"Copy a\"}}\n{\"custom_id\":\"b\",\"body\":{\"input\":\"Copy b\"}}\n{\"custom_id\":\"c\",\"body\":{\"input\":\"Copy c\"}}\n",
+    "output": "{\"custom_id\":\"c\",\"response\":{\"status_code\":200,\"body\":{\"choices\":[{\"message\":{\"content\":\"C\"},\"finish_reason\":\"stop\"}]}},\"error\":null}\n{\"custom_id\":\"a\",\"response\":{\"status_code\":200,\"body\":{\"choices\":[{\"message\":{\"content\":\"A\"},\"finish_reason\":\"stop\"}]}},\"error\":null}\n",
+    "errors": "{\"custom_id\":\"a\",\"response\":null,\"error\":{\"code\":\"batch_expired\",\"message\":\"Synthetic example\"}}\n"
+  }
+};
+  const lang = new URLSearchParams(location.search).get('lang');
+  let zh = lang === 'zh';
+  let current = null, example = '', revision = 0, busy = false;
+
+  const copy = {
+    edition: ['Receipt desk', '回执核对'],
+    tag: ['OpenAI Batch / JSONL', 'OpenAI Batch / JSONL'],
+    headline: ['Which requests came back?', '哪一条请求没收到回执？'],
+    lead: ['Match results by exact custom_id, even when they arrive out of order. Your files stay in this tab. Nothing is retried.', '按 custom_id 精确匹配，顺序打乱也能核对。文件留在当前页面，不会重发任务。'],
+    partial: ['Try 4 requests', '试一批 4 条请求'],
+    conflict: ['Try a duplicate receipt', '试一条重复回执'],
+    sampleNote: ['Opening an example clears your selection.', '打开示例将清空已选文件。'],
+    sourceTitle: ['Your batch', '选择文件'],
+    sameJob: ['Choose files from one job. Include the error file if you have it, or failures may look missing.', '请选择同一批任务的文件。如果有错误文件也请选上，否则失败的请求可能显示为缺失。'],
+    requests: ['Requests', '请求文件'], output: ['Output', '结果文件'], errors: ['Errors', '错误文件'],
+    required: ['Choose JSONL', '选择 JSONL 文件'], optional: ['Optional', '选填'],
+    selected: ['Selected', '已选择'], run: ['Check receipts', '核对回执'], reset: ['Reset', '清空'],
+    limit: ['8 MiB total · 20,000 lines per file · UTF-8. An empty output file is valid.', '合计不超过 8 MiB，每份最多 2 万行，使用 UTF-8。结果文件可以为空。'],
+    partialTag: ['Example / four requests', '示例 / 四条请求'],
+    conflictTag: ['Example / duplicate', '示例 / 重复回执'],
+    yours: ['Local files', '本地文件'], sample: ['Receipt index', '回执行号表'],
+    gate: ['Index ready', '可导出'], block: ['Export blocked', '暂停导出'], wait: ['Waiting', '待核对'],
+    reading: ['Reading local files…', '正在读取本地文件…'],
+    idle: ['Start with a sample', '从示例开始'],
+    idleNote: ['Try four requests. Two have responses, one failed and one has no receipt. See where each one landed.', '点上方第一组示例。四条请求里，两条收到结果，一条失败，还有一条没有回执。看看对应的行号。'],
+    pending: ['Ready to check?', '准备核对'],
+    pendingNote: ['Choose requests and output, then check the batch. Changing any file clears the previous index.', '选好请求和结果文件后点“核对回执”。更换文件会清除旧索引。'],
+    invalid: ['Check the input', '请检查输入'],
+    conflictTitle: ['Conflicting records', '记录有冲突'],
+    conflictNote: ['Fix duplicates, unknown IDs or misplaced successes before exporting. No receipt wins a tie.', '请先排查重复记录、意外编号和误放的成功回执。遇到冲突时不会自动取舍。'],
+    aligned: ['Every request matched', '每条请求都已匹配'],
+    alignedNote: ['No known failure signal found. Answer quality still needs review.', '没有发现已知的失败信号。答案内容仍需单独核对。'],
+    review: ['Some requests need review', '有请求需要复查'],
+    reviewNote: ['Use the line numbers below to check your files. Missing results may still be processing.', '根据下方行号回到原文件核对。缺失的结果可能仍在处理中。'],
+    matched: ['Received', '已收到'], reviewRows: ['Review', '需复查'], ambiguous: ['Ambiguous IDs', '歧义编号'],
+    save: ['Save index · JSONL', '导出行号表 · JSONL'],
+    privacy: ['One row per request, with line numbers, receipt source and status. No IDs or content.', '每条请求对应一行，仅含行号、回执来源和状态，不含编号或正文。'],
+    noIndex: ['Resolve conflicting IDs or files to get a reliable line index.', '先解决编号或文件冲突，才能得到可靠的行号表。'],
+    trace: ['Check these lines', '核对以下行号'], more: ['additional findings omitted', '条其余问题未展开'],
+    help: ['What this checks', '核对范围和文件格式'],
+    help1: ['Use UTF-8 JSONL without a byte order mark, blank lines or duplicate keys. Every row needs a nonblank string custom_id. Case and spaces matter. Nesting is limited to 96 levels.', '每行一个 JSON 对象，不要加 BOM、空行或同名键。每行要有非空白字符串 custom_id，区分大小写和空格。最多嵌套 96 层。'],
+    help2: ['Each receipt needs an error or a response with an integer status_code. Received means a 2xx response with a nonempty body object and no recognized failure signal. Unknown formats may pass. Check the provider’s final job status separately.', '回执应包含错误或带整数 status_code 的响应。已收到表示 2xx、正文为非空对象且未发现已知失败信号。陌生格式也可能通过，请另查任务最终状态。'],
+    help3: ['Review counts exclude ambiguous IDs. Findings can overlap. The line index includes every request in input order. Lines start at 1. A missing receipt has null source and line.', '需复查条数不含歧义编号，同一行可能有多个问题。索引按请求原顺序排列，行号从 1 开始。缺失回执的来源和行号均为 null。'],
+    footer: ['Local check · No automatic retry', '本地检查 · 不自动重试']
+  };
+  const messages = {
+    missing_files: ['Choose both requests and output files.', '请选择请求和结果两个文件。'],
+    too_large: ['Files exceed 8 MiB in total.', '文件合计超过 8 MiB。'],
+    too_many: ['File exceeds 20,000 lines.', '文件超过 2 万行。'],
+    read_failed: ['Could not read the file. Select it again.', '无法读取，请重新选择。'],
+    invalid_json: ['Invalid JSON, encoding, duplicate key or excessive nesting.', '请检查 JSON 格式、编码、重复键或嵌套深度。'],
+    invalid_record: ['Expected a JSON object.', '这一行应为 JSON 对象。'],
+    invalid_id: ['Expected a nonblank custom_id string.', 'custom_id 应为非空白字符串。'],
+    invalid_response: ['Expected an error or a response with integer status_code.', '需要错误信息或带整数 status_code 的响应。'],
+    empty_requests: ['The request file is empty.', '请求文件为空。'],
+    receipt_in_requests: ['Found a receipt in the request file.', '请求文件中出现回执。'],
+    duplicate_request: ['Repeated request', '请求重复'], duplicate_receipt: ['Repeated receipt', '回执重复'],
+    unexpected: ['Unknown ID', '意外编号'], missing: ['Missing receipt', '缺少回执'],
+    cross_file_duplicate: ['ID in both files', '两个文件都有同一编号'],
+    unexpected_success_in_errors: ['Success in errors', '错误文件出现成功回执'],
+    error: ['Error', '错误'], http_failure: ['HTTP failure', 'HTTP 异常'], empty_body: ['Empty body', '正文为空'],
+    incomplete: ['Incomplete', '未完成'], refusal: ['Refusal', '拒答'], length: ['Length limit', '长度超限'],
+    content_filter: ['Content filter', '内容过滤'], empty_choices: ['Empty choices', '没有候选结果'],
+    invalid_choice: ['Invalid choice', '候选结果格式错误'], empty_output: ['Empty output', '输出为空'],
+    invalid_output: ['Invalid output', '输出格式错误']
+  };
+  const t = key => (copy[key] || messages[key] || messages.read_failed)[Number(zh)];
+  const put = (key, text) => { id(key).textContent = text; };
+  const count = n => n.toLocaleString(zh ? 'zh-CN' : 'en-US');
+  const at = row => row.source && fields.includes(row.source)
+    ? t(row.source) + (row.line ? ' · ' + count(row.line) : '') : '';
+  function render() {
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    id('lang').lang = zh ? 'en' : 'zh-CN';
+    document.title = zh ? 'Batch Proof · 批量回执核对' : 'Batch Proof · Check OpenAI Batch receipts';
+    put('lang', zh ? 'English' : '中文');
+    document.querySelectorAll('[data-text]').forEach(el => { el.textContent = t(el.dataset.text); });
+    let selected = false;
+    for (const name of fields) {
+      const file = id(name).files[0];
+      if (file) selected = true;
+      put(name + 'State', file ? t('selected') + ' · ' + count(file.size) + ' B' : t(name === 'errors' ? 'optional' : 'required'));
+    }
+    id('sampleNote').hidden = !selected;
+    for (const key of Object.keys(examples)) {
+      if (selected) id(key).setAttribute('aria-describedby','sampleNote');
+      else id(key).removeAttribute('aria-describedby');
+    }
+    const report = current?.report;
+    const state = !report ? 'idle' : current.code === 2 ? 'invalid' : report.status;
+    const ready = state === 'review' || state === 'aligned';
+    id('result').dataset.state = state;
+    id('run').disabled = busy;
+    id('save').disabled = !ready;
+    id('outcome').hidden = !report || state === 'invalid';
+    id('details').hidden = !report?.issues?.length;
+    id('counts').replaceChildren();
+    id('issues').replaceChildren();
+    put('omitted', '');
+    put('source', t(example ? example + 'Tag' : selected ? 'yours' : 'sample'));
+    put('gate', t(ready ? 'gate' : state === 'idle' ? 'wait' : 'block'));
+    if (!report) {
+      put('summaryTitle', t(busy ? 'reading' : selected ? 'pending' : 'idle'));
+      put('explain', busy ? '' : t(selected ? 'pendingNote' : 'idleNote'));
+      return;
+    }
+    put('summaryTitle', t(state === 'conflict' ? 'conflictTitle' : state));
+    if (current.code === 2) {
+      put('explain', [at(report), t(report.error)].filter(Boolean).join(' — '));
+      return;
+    }
+    put('explain', t(state + 'Note'));
+    put('why', t(ready ? 'privacy' : 'noIndex'));
+    for (const [key,n] of [['matched',report.matched],['reviewRows',report.review_rows],['ambiguous',report.ambiguous_ids]]) {
+      const cell = document.createElement('div');
+      const label = document.createElement('dt'), value = document.createElement('dd');
+      label.textContent = t(key);
+      value.textContent = count(n);
+      cell.append(label, value);
+      id('counts').append(cell);
+    }
+    put('traceTitle', t('trace'));
+    for (const item of report.issues) {
+      const li = document.createElement('li');
+      const label = document.createElement('b'), refs = document.createElement('span');
+      label.textContent = t(item.reason);
+      refs.textContent = [at(item), item.first && at(item.first)].filter(Boolean).join(' / ');
+      li.append(label, refs);
+      id('issues').append(li);
+    }
+    if (report.issues_omitted) put('omitted', count(report.issues_omitted) + ' ' + t('more'));
+  }
+  function clear(clearFiles) {
+    revision++;
+    if (clearFiles) fields.forEach(name => { id(name).value = ''; });
+    current = null;
+    example = '';
+    busy = false;
+    render();
+    return revision;
+  }
+  function finish(result) {
+    current = result;
+    busy = false;
+    render();
+    id('summaryTitle').focus({preventScroll:true});
+    if (matchMedia('(max-width:820px)').matches) id('result').scrollIntoView({block:'start'});
+  }
+  function invalid(error, source, line) {
+    finish({code:2, index:[], report:{error, source, line}});
+  }
+  function tooMany(bytes) {
+    let lines = bytes.length && bytes[bytes.length-1] !== 10 ? 1 : 0;
+    for (const value of bytes) if (value === 10 && ++lines > 20000) return true;
+    return false;
+  }
+
+  id('lang').onclick = () => { zh = !zh; render(); };
+  id('reset').onclick = () => clear(true);
+  for (const name of fields) id(name).onchange = () => clear(false);
+  for (const key of Object.keys(examples)) {
+    id(key).onclick = () => {
+      clear(true);
+      example = key;
+      const files = {};
+      for (const name of fields) files[name] = new TextEncoder().encode(examples[key][name]);
+      finish(BatchReceipts.reconcile(files));
+    };
+  }
+  id('run').onclick = async () => {
+    const turn = clear(false);
+    const files = fields.map(name => id(name).files[0]);
+    if (!files[0] || !files[1]) return invalid('missing_files');
+    if (files.reduce((n, file) => n + (file?.size || 0), 0) > 8*1024*1024) return invalid('too_large');
+    busy = true;
+    render();
+    const input = {};
+    for (const [i, file] of files.entries()) {
+      if (!file) continue;
+      const name = fields[i];
+      try {
+        input[name] = new Uint8Array(await file.arrayBuffer());
+      } catch {
+        if (revision === turn) {
+          id(name).value = '';
+          invalid('read_failed', name);
+        }
+        return;
+      }
+      if (revision !== turn) return;
+      if (tooMany(input[name])) return invalid('too_many', name, 20001);
+    }
+    finish(BatchReceipts.reconcile(input));
+  };
+  id('save').onclick = () => {
+    if (!current?.index.length || current.report.status === 'conflict') return;
+    const rows = current.index.map(row => JSON.stringify(row) + '\n');
+    const href = URL.createObjectURL(new Blob(rows, {type:'application/x-ndjson'}));
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = (example ? 'example-' : '') + 'receipt-index.jsonl';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+  };
+  clear(true);
+})();
+</script>
+</body>
+</html>

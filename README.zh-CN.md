@@ -1,6 +1,10 @@
-# Batch Proof · 展签校对
+# Batch Proof · 批量回执核对与展签校对
 
-[在线体验](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [下载离线文件](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
+[核对 JSONL 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?lang=zh) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [离线版](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
+
+点“试一批 4 条请求”。请求 2 有失败回执，请求 4 没有回执。下载行号表，就能在原文件中找到对应行。要核对自己的批次，可直接在本地打开 [receipts.html](receipts.html)，选择请求、结果和可选的错误文件。无需密钥，不上传文件，不重发任务。
+
+浏览器版支持 OpenAI Batch 格式的 UTF-8 JSONL，合计最多 8 MiB，每份最多 2 万行，嵌套不超过 96 层。行号表不含编号或正文，遇到冲突就停止导出。回执匹配后仍需检查答案。大批次使用下方的 Python 脚本。
 
 ## 三条请求，三条回执，为什么还少一条？
 
