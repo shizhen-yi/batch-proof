@@ -49,6 +49,8 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 | 3 | 结果文件第 1 行 | `received` |
 | 4 | 未找到 | `missing` |
 
+[查看夜间质检 Notebook](examples/nightly-qa.ipynb) · [在 Colab 运行](https://colab.research.google.com/github/shizhen-yi/batch-proof/blob/main/examples/nightly-qa.ipynb)。OpenAI Cookbook 的 10 条请求，配上 9 行模拟输出和 1 行错误，哪一条没有回执？无需 API 密钥。
+
 ### 更换编号前，先核对重试草稿
 
 两条请求的编号都在，展签附件却被漏掉了。[试着核对两份虚构草稿](examples/receipts/TRY.md#中文)。`--compare-draft` 按你选定的原始请求做本地比对，指出改动前后的行号，不打印正文。是否重试由你判断。

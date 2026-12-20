@@ -49,6 +49,8 @@ Compare `four-lines.jsonl` with the browser preview. The index omits file paths,
 | 3 | Output line 1 | `received` |
 | 4 | None | `missing` |
 
+[View the nightly QA notebook](examples/nightly-qa.ipynb) · [Open in Colab](https://colab.research.google.com/github/shizhen-yi/batch-proof/blob/main/examples/nightly-qa.ipynb). Ten OpenAI Cookbook requests, nine output rows and one error, all receipts simulated. Which ticket has no receipt? No API key needed.
+
 ### Check a retry draft before changing IDs
 
 The same two IDs can hide a missing attachment. [Compare two fictional drafts](examples/receipts/TRY.md#did-the-retry-keep-the-attachment) against the original rows you chose. The local `--compare-draft` check points to the changed lines without printing their contents. You decide which requests belong in the retry.
