@@ -1,18 +1,63 @@
 # Batch Proof
 
-[Check batch receipts](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html) · [Try a source-row check](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Offline editions](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
+[中文](README.zh-CN.md) · [Check your own files](#your-files) · [Python CLI](#python-cli) · [Check a source row](https://shizhen-yi.github.io/shizhen-yi/batch-proof/)
 
-**Four requests. One error. How many receipts are missing?** [Try the error file first](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors). Select **Add sample output** and watch two requests find their receipts out of order. Request 4 still needs a job status check. No account or API key needed.
+Match OpenAI Batch API results and errors to the original JSONL requests by `custom_id`, even when results arrive out of order. Batch Proof runs locally. Check answer quality separately.
 
-For your own job, download `Batch-Receipts.html` from [Releases](https://github.com/shizhen-yi/batch-proof/releases/latest) and use the files referenced by `input_file_id`, `output_file_id` and `error_file_id` from the same batch. It previews the first four request lines and their matching receipt locations. The saved JSONL index excludes IDs and content.
+## Four requests, one error. What happened to the other three?
+
+**[Try the four fictional requests →](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors)** No account or API key needed.
+
+Only request 2 appears in the error file. Open **Which request would you check next?** and pick a row. Select **Add sample output** and pick again. Did your choice change? [Share a row number and why](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1) on Hugging Face. Replies are public. Stick to the sample.
+
+**Running an evaluation?** [The wrong language file still scored 73/285](docs/global-mmlu.md). All 285 IDs matched when we used the same simulated answers on the English and French Global-MMLU development sets. No model ran.
+
+## Your files
+
+Download [`Batch-Receipts.html`](https://github.com/shizhen-yi/batch-proof/releases/latest) and open it offline. You can also [open the checker in your browser](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html).
+
+1. Start with the original requests (`input_file_id`). Add the output (`output_file_id`), errors (`error_file_id`) or both from that same job.
+2. Only have the error file and requests? Leave Output blank and select **Check errors only**. Otherwise select **Check receipts**.
+3. Preview the first four request lines. Save the full index for line numbers and statuses without IDs or content. Conflicts block export.
+
+A missing receipt means the selected files have no match. Check the job status and file completeness before retrying. The browser accepts UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. For larger batches, use Python. [Inspect the sample files](examples/receipts/TRY.md#when-you-only-have-the-error-file).
+
+## Python CLI
+
+Use Python 3.9+ in the repository root or the extracted [`Batch-Receipts-CLI.zip`](https://github.com/shizhen-yi/batch-proof/releases/latest) folder containing `tools` and `examples`. No extra packages, network or API key needed.
+
+The next two commands intentionally exit **1** (`review`). First check just the error file. The summary reports one error and three missing receipts.
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl --errors-only examples/receipts/partial/errors.jsonl
+```
+
+### Request 2 failed. What happened to request 4?
+
+Now include the output file. The summary lists up to 24 issues. Use `--index` to write every row. Choose a new filename in a private directory that supports hard links.
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index four-lines.jsonl
+```
+
+Compare `four-lines.jsonl` with the browser preview. The index omits file paths, IDs, prompts and replies.
+
+| Request line | Receipt | Status |
+| --- | --- | --- |
+| 1 | Output line 2 | `received` |
+| 2 | Errors line 1 | `error` |
+| 3 | Output line 1 | `received` |
+| 4 | None | `missing` |
+
+### Check a retry draft before changing IDs
+
+The same two IDs can hide a missing attachment. [Compare two fictional drafts](examples/receipts/TRY.md#did-the-retry-keep-the-attachment) against the original rows you chose. The local `--compare-draft` check points to the changed lines without printing their contents. You decide which requests belong in the retry.
+
+## When the IDs match but the files are wrong
 
 **Every ID matches. Why is a refund showing up as an invoice?** [Try the two-row example](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). The request lines were flipped after `--prepare`. Choose **Use the original example file**. The refund receipt still comes first, but the index now points to the right invoice. No upload or API key needed.
 
-If you only have the error file, choose Requests and Errors, leave Output blank, then select **Check errors only**. [Inspect the example files](examples/receipts/TRY.md#when-you-only-have-the-error-file).
-
-The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. The index leaves out IDs and content. Conflicts block export. Check answer quality separately. Use the Python script below for larger batches.
-
-**All the IDs match. Why change the file?** A row like `{"custom_id":"r1","result":{"type":"expired"}}` in Requests is a receipt. The browser points to its line and the CLI returns `receipt_in_requests`. Select the original requests for that job and check again. [See which rows are flagged](docs/receipts.md#check-files-with-python).
+**Check which file you selected.** A row like `{"custom_id":"r1","result":{"type":"expired"}}` in Requests is a receipt. The browser points to its line and the CLI returns `receipt_in_requests`. Select the original requests for that job and check again. [See which rows are flagged](docs/receipts.md#check-files-with-python).
 
 Two jobs that reuse IDs can look aligned even when you open the wrong results. Before a new submission, [prepare a fresh request file](docs/receipts.md#before-you-submit-a-new-job) with run-specific IDs. Keep it private. It contains the prompts. Leave submitted jobs unchanged.
 
@@ -20,9 +65,9 @@ Two jobs that reuse IDs can look aligned even when you open the wrong results. B
 
 ## Three requests, three receipts. Which one is missing?
 
-Your requests were `a, b, c`. The output contains `c, a`. The error file also contains `a`. If you keep the last result for each ID, you lose a conflict. If you count lines, you miss the gap.
+**Use the [full repository](https://github.com/shizhen-yi/batch-proof) for the next two commands.** Their three-request fixtures are outside the CLI ZIP. Run from the repository root.
 
-Run this from the repository root with Python 3.9+ and no extra packages. It reads local [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) style JSONL files. No API key or network needed.
+Your requests were `a, b, c`. The output contains `c, a`. The error file also contains `a`. If you keep the last result for each ID, you lose a conflict. If you count lines, you miss the gap.
 
 ```sh
 python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/output.jsonl examples/receipts/errors.jsonl
@@ -30,29 +75,15 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/ou
 
 Expect exit **1**, one `cross_file_duplicate` and one `missing`. Only `c` has an unambiguous response. The report points to the lines in each file and leaves out IDs, prompts and answers.
 
-[Try mixing receipts from two runs](examples/receipts/TRY.md). Every CLI file output needs a private directory with hard link support and a new filename.
-
 Try a complete batch returned out of order. This creates a new file with the original response lines in request order.
 
 ```sh
 python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/complete.jsonl --ordered ordered.jsonl
 ```
 
-Use your own files in the same order. Include the error file if your batch has one. [Read the file format, review export and limits](docs/receipts.md). A receipt can match its ID and still contain a wrong answer.
+For your own files, pass requests first, then output, then the error file if your batch has one. [Read the file format, review export and limits](docs/receipts.md). A receipt can match its ID and still contain a wrong answer.
 
-### Request 2 failed. What happened to request 4?
-
-The summary lists up to 24 issues. For a row per request, use `--index`. The file contains line numbers, source labels and status codes. It leaves out paths, IDs, prompts and replies.
-
-```sh
-python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index lines.jsonl
-```
-
-Expect exit 1 and four rows in `lines.jsonl`. Requests 1 and 3 map to output lines 2 and 1. Request 2 points to error line 1. Request 4 has no matching receipt. Check whether both files are complete before you consider a retry.
-
-### Check a retry draft before changing IDs
-
-The same two IDs can hide a missing attachment. [Compare two fictional drafts](examples/receipts/TRY.md#did-the-retry-keep-the-attachment) against the original rows you chose. The local `--compare-draft` check points to the changed lines without printing their contents. You decide which requests belong in the retry.
+[OpenAI Batch file format](https://developers.openai.com/api/docs/guides/batch) · [Try mixing receipts from two runs](examples/receipts/TRY.md)
 
 ## Check the answer against a source row
 
@@ -94,7 +125,7 @@ Read the [engine contract](docs/engine.md) for the input format and replay rules
 
 ## Run it locally
 
-Open `index.html` directly in a current desktop browser or download `Batch-Proof.html` from the [release](https://github.com/shizhen-yi/batch-proof/releases/latest). The viewer runs without a server, an account or a network connection.
+For the exhibition example, open `index.html` directly in a current desktop browser or download `Batch-Proof.html` from the [release](https://github.com/shizhen-yi/batch-proof/releases/latest). The viewer runs without a server, an account or a network connection.
 
 With Node.js 22 and Python 3.9+ you can check the included data and build the single-file edition.
 

@@ -1,18 +1,63 @@
 # Batch Proof · 批量回执核对与展签校对
 
-[核对 JSONL 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?lang=zh) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [离线版](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
+[English](README.md) · [核对自己的文件](#核对自己的文件) · [Python 命令行](#python-命令行) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh)
 
-**4 条请求，1 条报错，到底缺几条回执？** [先只看错误文件](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors&lang=zh)，点「加上示例结果文件」。两条乱序结果各自找到了请求，只有第 4 条仍缺回执，要另查任务状态。不用注册或填写密钥。
+OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` 把结果和错误逐条对应到原始 JSONL 请求。答案质量需要另行判断。
 
-要核对自己的文件，从[发布页](https://github.com/shizhen-yi/batch-proof/releases/latest)下载并打开 `Batch-Receipts.html`，选同一批次的 `input_file_id`、`output_file_id`、`error_file_id` 对应的原请求、结果和错误文件。先看前四条请求的回执行号。完整索引不含编号或正文。
+## 四条请求，一条报错。其余三条呢？
+
+**[打开四条虚构请求 →](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors&lang=zh)** 无需注册或填写 API 密钥。
+
+错误文件里只有第 2 条。展开「你会先查哪条请求？」选一个行号，点「加上示例结果文件」后再选一次。你的选择变了吗？[在 Hugging Face 留下行号和理由](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1)。回复公开可见，请只谈示例。
+
+**在做模型评测？** [拿错语言的文件，为什么还是答对 73/285？](docs/global-mmlu.md#中文) 我们把同一份模拟答案分别用于 Global-MMLU 英法开发集，两次都匹配了 285 个题号，分数也相同。实验没有调用模型。
+
+## 核对自己的文件
+
+从[发布页](https://github.com/shizhen-yi/batch-proof/releases/latest)下载 `Batch-Receipts.html`，离线打开。也可以[直接打开网页版](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?lang=zh)。
+
+1. 选择同一批次的原始请求文件（`input_file_id`），再加上能取得的结果文件（`output_file_id`）和错误文件（`error_file_id`）。
+2. 只有原始请求和错误文件时，结果文件留空，点「只核对错误回执」。有结果文件时，点「核对回执」。
+3. 先看前四条请求的回执行号，再保存完整索引。索引包含行号和状态，不含编号或正文。遇到冲突会停止导出。
+
+缺回执只说明在所选文件里没找到匹配项。决定是否重试前，先查任务状态和文件是否齐全。浏览器支持 UTF-8 JSONL，合计最多 8 MiB，每份最多 2 万行，嵌套不超过 96 层。大批次请用 Python。[查看示例文件](examples/receipts/TRY.md#中文)
+
+## Python 命令行
+
+使用 Python 3.9 或更新版本，在仓库根目录运行。也可以解压 [`Batch-Receipts-CLI.zip`](https://github.com/shizhen-yi/batch-proof/releases/latest)，进入包含 `tools` 和 `examples` 的目录。无需安装依赖、联网或填写密钥。
+
+下面两条命令的预期退出码都是 **1**（`review`，需要复核）。先只看错误文件，摘要会显示一条错误、三条缺回执。
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl --errors-only examples/receipts/partial/errors.jsonl
+```
+
+### 第 2 行明确失败，第 4 行还没找到回执
+
+再加上结果文件。摘要最多列出 24 个问题，`--index` 会把每条请求的对应关系都写入文件。请在支持硬链接的私有目录里使用新文件名。
+
+```sh
+python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index four-lines.jsonl
+```
+
+打开 `four-lines.jsonl`，与浏览器里的行号对照。索引省略了路径、编号、提示词和回复。
+
+| 请求行号 | 对应回执 | 状态 |
+| --- | --- | --- |
+| 1 | 结果文件第 2 行 | `received` |
+| 2 | 错误文件第 1 行 | `error` |
+| 3 | 结果文件第 1 行 | `received` |
+| 4 | 未找到 | `missing` |
+
+### 更换编号前，先核对重试草稿
+
+两条请求的编号都在，展签附件却被漏掉了。[试着核对两份虚构草稿](examples/receipts/TRY.md#中文)。`--compare-draft` 按你选定的原始请求做本地比对，指出改动前后的行号，不打印正文。是否重试由你判断。
+
+## 编号对上了，文件却拿错了
 
 **编号都对，为什么把退款认成了发票？** [试试这两条请求](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。生成编号后，两行请求被调换了。点“换回示例原文件”，退款回执仍然先到，行号表却能正确指回发票。无需上传文件或填写密钥。
 
-只有错误文件时，选好请求和错误文件，结果文件留空，点“只核对错误回执”。[查看示例文件](examples/receipts/TRY.md#中文)。
-
-浏览器版支持 OpenAI Batch 格式的 UTF-8 JSONL，合计最多 8 MiB，每份最多 2 万行，嵌套不超过 96 层。行号表不含编号或正文，遇到冲突就停止导出。回执匹配后仍需检查答案。大批次使用下方的 Python 脚本。
-
-**两份文件的编号全对，为什么还要换文件？** 如果把 `{"custom_id":"r1","result":{"type":"expired"}}` 放进请求文件，网页会标出行号，命令行会返回 `receipt_in_requests`。换回提交时的请求清单再核对。[查看拦截规则](docs/receipts.md#中文)
+**检查文件类型。** 如果把 `{"custom_id":"r1","result":{"type":"expired"}}` 放进请求文件，网页会标出行号，命令行会返回 `receipt_in_requests`。换回提交时的请求清单再核对。[查看拦截规则](docs/receipts.md#中文)
 
 两批任务都用了同一个编号时，拿错回执也可能显示匹配。提交新任务前，可用 [`--prepare` 生成一份独立编号的请求文件](docs/receipts.md#中文)。文件含原始提示词，务必妥善保管。已提交的批次请保留原编号。
 
@@ -20,17 +65,15 @@
 
 ## 三条请求，三条回执，为什么还少一条？
 
-请求是 `a、b、c`，结果文件里有 `c、a`，错误文件里又有 `a`。只数行数会漏掉 `b`，每个编号只留最后一条会掩盖 `a` 的冲突。
+**后面两条命令要在[完整仓库](https://github.com/shizhen-yi/batch-proof)的根目录运行。** CLI 压缩包里没有这组三条请求的示例。
 
-在仓库根目录用 Python 3.9 或更新版本运行下面的示例。脚本读取本地 [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) 格式的 JSONL 文件，无需安装依赖、联网或填写密钥。
+请求是 `a、b、c`，结果文件里有 `c、a`，错误文件里又有 `a`。只数行数会漏掉 `b`，每个编号只留最后一条会掩盖 `a` 的冲突。
 
 ```sh
 python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/output.jsonl examples/receipts/errors.jsonl
 ```
 
 预期退出码为 **1**。报告中 `cross_file_duplicate` 和 `missing` 各一条。只有 `c` 收到唯一可用的回执。终端只给出类型、行号和数量，不显示编号、提示词和回答。
-
-[用四条请求试一次错批检查](examples/receipts/TRY.md#中文)。所有命令行输出文件都需要支持硬链接的私有目录和新文件名。
 
 试试完整但乱序的结果。下面的命令按请求顺序把原始结果行写入新文件。
 
@@ -40,19 +83,7 @@ python3 tools/reconcile.py examples/receipts/requests.jsonl examples/receipts/co
 
 换成自己的数据时，按请求、输出、错误的顺序传入文件。如果有错误文件，请一起提供。[文件格式、导出和限制](docs/receipts.md#中文)。回执对得上，答案仍有可能引用错行。
 
-### 第 2 行明确失败，第 4 行还没找到回执
-
-摘要最多显示 24 个问题。需要逐行核对时，加上 `--index`。索引只保留状态、文件类别和行号，不复制请求编号、路径、提示词或回复。
-
-```sh
-python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/receipts/partial/output.jsonl examples/receipts/partial/errors.jsonl --index lines.jsonl
-```
-
-退出码为 1，`lines.jsonl` 里有四行。请求 1 和 3 对应结果文件的第 2 行和第 1 行。请求 2 对应错误文件第 1 行。请求 4 暂时没有对应回执。先确认两份文件是否齐全，再决定要不要重试。
-
-### 更换编号前，先核对重试草稿
-
-两条请求的编号都在，展签附件却被漏掉了。[试着核对两份虚构草稿](examples/receipts/TRY.md#中文)。`--compare-draft` 按你选定的原始请求做本地比对，指出改动前后的行号，不打印正文。是否重试由你判断。
+[OpenAI Batch 文件格式](https://developers.openai.com/api/docs/guides/batch) · [用四条请求试一次错批检查](examples/receipts/TRY.md#中文)
 
 ## 用浏览器核对答案和来源
 
