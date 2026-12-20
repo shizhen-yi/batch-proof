@@ -118,6 +118,15 @@ def cases():
     out.append(case("refusal_body", [request("a")], [row("a", body={"refusal": "private"})], []))
     out.append(case("empty_choices", [request("a")], [row("a", body={"choices": []})], []))
     out.append(case("invalid_choice", [request("a")], [row("a", body={"choices": [3]})], []))
+    for name, choices in [
+        ("null_finish", [{"finish_reason": None}]),
+        ("later_null", [{"finish_reason": "stop"}, {"finish_reason": None}]),
+        ("null_before_limit", [{"finish_reason": None}, {"finish_reason": "length"}]),
+        ("null_refusal", [{"finish_reason": None, "message": {"refusal": "private"}}]),
+        ("tool_finish", [{"finish_reason": "tool_calls"}]),
+        ("omitted_finish", [{"message": {"content": "private answer"}}]),
+    ]:
+        out.append(case(name, [request("a")], [row("a", body={"choices": choices})], []))
     out.append(case("length_choice", [request("a")], [row("a", body={"choices": [{"finish_reason": "length"}]})], []))
     out.append(case("content_filter_choice", [request("a")], [row("a", body={"choices": [{"finish_reason": "content_filter"}]})], []))
     out.append(case("message_refusal", [request("a")], [row("a", body={"choices": [{"message": {"refusal": "private"}}]})], []))

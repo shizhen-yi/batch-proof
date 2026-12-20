@@ -142,6 +142,9 @@ def receipt(row, source, line):
         return "incomplete"
     if body.get("refusal"):
         return "refusal"
+    # A null finish on a saved choice merits review. Prefer any more
+    # specific diagnostic, even one from a later choice.
+    null_finish = False
     if "choices" in body:
         choices = body["choices"]
         if not isinstance(choices, list) or not choices:
@@ -150,6 +153,8 @@ def receipt(row, source, line):
             if not isinstance(choice, dict):
                 return "invalid_choice"
             reason = choice.get("finish_reason")
+            if "finish_reason" in choice and reason is None:
+                null_finish = True
             if reason in ("length", "content_filter"):
                 return reason
             msg = choice.get("message")
@@ -168,7 +173,7 @@ def receipt(row, source, line):
             if isinstance(parts, list) and any(isinstance(part, dict) and
                     (part.get("type") == "refusal" or part.get("refusal")) for part in parts):
                 return "refusal"
-    return "received"
+    return "null_finish_reason" if null_finish else "received"
 
 
 # The rest of the request must survive byte for byte. Re-serializing a

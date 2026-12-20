@@ -62,6 +62,14 @@ A successful receipt and a failed receipt for the same ID are **ambiguous**. Nei
 
 `receipts_only` means the script checks delivery and selected explicit failure signals. These include status 0, non-2xx responses, errors, incomplete status, length limits, filtering and refusals in common choices or output parts. It checks every choice. It does not validate all provider schemas or decide whether a model gave a correct or useful answer. An unfamiliar body can pass. The browser's [source-row check](engine.md) is a separate exercise.
 
+### HTTP 200 with `finish_reason: null`
+
+[Open two fictional replies](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=finish). Both say “Paris”. Output line 1 belongs to request 2. Its `finish_reason` is explicitly `null`. Output line 2 belongs to request 1 and says `stop`.
+
+An [Azure Batch user](https://learn.microsoft.com/en-us/answers/questions/6055425/intermittent-incomplete-model-responses-for-batch) reported partial text with a 200 response and a null finish reason. In a saved [Chat Completion](https://github.com/openai/openai-python/blob/v3.74.1/src/openai/types/chat/chat_completion.py), a null finish reason warrants a check. A [streaming chunk](https://github.com/openai/openai-python/blob/v3.74.1/src/openai/types/chat/chat_completion_chunk.py) can legitimately have a null value. Use final Batch output here.
+
+Batch Proof marks the request `null_finish_reason` for review, even if the text looks complete. Inspect the original line. This signal alone cannot establish truncation or justify a retry. A more specific finding such as `length` takes priority. An omitted field stays unclassified by this check. A tool call and empty usage statistics do not trigger this rule by themselves.
+
 ### Only an error file is available
 
 In the browser, choose **Requests** and **Errors**, leave **Output** unselected and choose **Check errors only**. The index download is named `errors-only-receipt-index.jsonl`. Adding Output clears that result. Check again to see the full set.
@@ -153,6 +161,10 @@ python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index err
 同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。只显示前 24 条定位信息，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
 
 `receipts_only` 只核对回执和部分明确的异常信号，包括状态码 0、非 2xx、未完成、截断、过滤和拒绝。每个候选回答都会检查。陌生的正文结构可能通过，内容是否正确仍需人工判断。如果把不同批次的同名编号放在一起，可能错配。浏览器里的展签来源核对是另一项独立练习。
+
+[试试两条 HTTP 200 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=finish&lang=zh)。两条模拟答案都是 Paris。结果第 1 行对应请求 2，`finish_reason` 明确是 `null`，工具标记为 `null_finish_reason`，提示复核。结果第 2 行对应请求 1，结束原因是 `stop`。
+
+[一位 Azure 用户](https://learn.microsoft.com/en-us/answers/questions/6055425/intermittent-incomplete-model-responses-for-batch)报告了 HTTP 200、结束原因为空值且正文中断的情况。这里只核对已保存的最终批次结果。流式片段可以正常出现空值。先查看原始行，不能仅凭空值断定截断或决定重试。遇到 `length` 等更具体的信号会优先显示。省略字段、工具调用或空用量统计本身都不会触发这条规则。
 
 `--index` 按请求顺序逐行生成索引。`request_line` 和 `receipt_line` 都从 1 开始，`receipt_source` 指向结果文件 `output` 或错误文件 `errors`。未匹配时，来源和回执行号都为 null，状态为 `missing`。它无法证明任务是否执行或计费。收到新文件后请换一个目标文件重新核对。出现冲突时先查清编号。
 

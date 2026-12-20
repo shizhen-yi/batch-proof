@@ -22,6 +22,8 @@ Download [`Batch-Receipts.html`](https://github.com/shizhen-yi/batch-proof/relea
 
 A missing receipt means the selected files have no match. Check the job status and file completeness before retrying. The browser accepts UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. For larger batches, use Python. [Inspect the sample files](examples/receipts/TRY.md#when-you-only-have-the-error-file).
 
+[Two HTTP 200 responses both say “Paris”. Which needs a second look?](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=finish) Check the `finish_reason` on the saved response before scoring it.
+
 ## Python CLI
 
 Use Python 3.9+ in the repository root or the extracted [`Batch-Receipts-CLI.zip`](https://github.com/shizhen-yi/batch-proof/releases/latest) folder containing `tools` and `examples`. No extra packages, network or API key needed.

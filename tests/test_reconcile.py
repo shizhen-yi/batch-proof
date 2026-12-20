@@ -167,6 +167,32 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(r["counts"]["refusal"], 2)
         self.assertFalse(self.dest.exists())
 
+    def test_saved_choices_with_an_explicit_null_finish_need_review(self):
+        def choice(reason):
+            return {"finish_reason": reason, "message": {"content": "private"}}
+
+        cases = [
+            ([choice("stop")], "received"),
+            ([choice("tool_calls")], "received"),
+            ([choice("function_call")], "received"),
+            ([{"message": {"content": "private"}}], "received"),
+            ([choice(None)], "null_finish_reason"),
+            ([choice("stop"), choice(None)], "null_finish_reason"),
+            ([choice(None), choice("length")], "length"),
+            ([choice(None), choice("content_filter")], "content_filter"),
+            ([{"finish_reason": None, "message": {"refusal": "private"}}], "refusal"),
+        ]
+        requests = [req(str(i)) for i in range(len(cases))]
+        output = [ok(str(i), {"choices": choices, "usage": {}})
+                  for i, (choices, _) in enumerate(cases)]
+        r = self.run_case(1, requests, output[::-1], None, "--index")
+        self.assertEqual(r["counts"]["null_finish_reason"], 2)
+        self.assertEqual(r["review_rows"], 5)
+        rows = [json.loads(line) for line in self.dest.read_bytes().splitlines()]
+        self.assertEqual([row["status"] for row in rows], [status for _, status in cases])
+        self.assertEqual([row["receipt_line"] for row in rows], list(range(len(rows), 0, -1)))
+        self.assertNotIn(b"private", self.dest.read_bytes())
+
     def test_corrupt_inputs_cannot_trigger_exports(self):
         for raw in (b"", b"[]\n", b"\n", b"\xff", b'{"custom_id":"a","custom_id":"b"}',
                     b'{"custom_id":"x","n":NaN}', b'{"custom_id":"\\ud800"}',

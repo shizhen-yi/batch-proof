@@ -463,6 +463,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     if (has(body, "status") && val(body.status) !== "completed") return "incomplete";
     if (has(body, "incomplete_details") && pyTruthy(body.incomplete_details)) return "incomplete";
     if (has(body, "refusal") && pyTruthy(body.refusal)) return "refusal";
+    // Preserve more specific diagnostics across all choices and output items.
+    var nullFinish = false;
     if (has(body, "choices")) {
       var choices = body.choices;
       if (!Array.isArray(choices) || choices.length === 0) return "empty_choices";
@@ -470,6 +472,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         var choice = choices[i];
         if (!isObj(choice)) return "invalid_choice";
         var reason = has(choice, "finish_reason") ? val(choice.finish_reason) : undefined;
+        if (reason === null) nullFinish = true;
         if (reason === "length" || reason === "content_filter") return reason;
         var msg = choice.message;
         if (isObj(msg) && has(msg, "refusal") && pyTruthy(msg.refusal)) return "refusal";
@@ -495,7 +498,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
           }
       }
     }
-    return "received";
+    return nullFinish ? "null_finish_reason" : "received";
   }
   function looksLikeReceipt(row) {
     // Match the CLI guard without scanning nested prompts or metadata.
@@ -710,6 +713,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     required: ['Choose JSONL', '选择 JSONL 文件'], optional: ['Optional', '选填'],
     selected: ['Selected', '已选择'], run: ['Check receipts', '核对回执'], reset: ['Reset', '清空'],
     limit: ['8 MiB total · 20,000 lines per file · UTF-8. An empty output file is valid.', '合计不超过 8 MiB，每份最多 2 万行，使用 UTF-8。结果文件可以为空。'],
+    finishTag: ['Example / HTTP 200', '示例 / HTTP 200'],
+    finishNote: ['Both replies say “Paris” and have HTTP 200. Request 1 has finish_reason: stop. Request 2 has finish_reason: null. Check the saved reply before grading it.', '两条回执都是 HTTP 200，答案都是 Paris。第 1 条的 finish_reason 是 stop，第 2 条是 null。评分前请先核对第 2 条原始回执。'],
     partialTag: ['Example / four requests', '示例 / 四条请求'],
     conflictTag: ['Example / duplicate', '示例 / 重复回执'],
     yours: ['Local files', '本地文件'], sample: ['Receipt index', '回执行号表'],
@@ -757,6 +762,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     unexpected_success_in_errors: ['Success in errors', '错误文件出现成功回执'],
     error: ['Error', '错误'], http_failure: ['HTTP failure', 'HTTP 异常'], empty_body: ['Empty body', '正文为空'],
     incomplete: ['Incomplete', '未完成'], refusal: ['Refusal', '拒答'], length: ['Length limit', '长度超限'],
+    null_finish_reason: ['Null finish reason', '结束原因为空'],
     content_filter: ['Content filter', '内容过滤'], empty_choices: ['Empty choices', '没有候选结果'],
     invalid_choice: ['Invalid choice', '候选结果格式错误'], empty_output: ['Empty output', '输出为空'],
     invalid_output: ['Invalid output', '输出格式错误']
@@ -934,7 +940,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       put('explain', [location, t(report.error)].filter(Boolean).join(' — '));
       return;
     }
-    put('explain', t(partial ? 'partialNote' : state + 'Note'));
+    const summary = example === 'finish' ? 'finishNote' : partial ? 'partialNote' : state + 'Note';
+    put('explain', t(summary));
     put('why', t(ready ? 'privacy' : 'noIndex'));
     const missing = report.counts.missing || 0;
     const totals = partial
@@ -1023,6 +1030,22 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   id('toggleOutput').onclick = () => {
     if (['gap', 'both', 'partial'].includes(example)) showCoverage(example === 'gap');
   };
+  const jsonLines = rows => new TextEncoder().encode(rows.map(row => JSON.stringify(row)).join('\n'));
+  function showFinish() {
+    clear(true);
+    example = 'finish';
+    const requests = ['a', 'b'].map(custom_id => ({
+      custom_id, body: {messages: [{role: 'user', content: 'Capital of France?'}]}
+    }));
+    const reply = (custom_id, finish_reason) => ({
+      custom_id, response: {status_code: 200, body: {
+        choices: [{message: {role: 'assistant', content: 'Paris'}, finish_reason}]
+      }}
+    });
+    finish(BatchReceipts.reconcile({
+      requests: jsonLines(requests), output: jsonLines([reply('b', null), reply('a', 'stop')])
+    }));
+  }
   function tryPrepared(moved) {
     clear(true);
     example = moved ? 'swapped' : 'restored';
@@ -1031,8 +1054,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       ({custom_id: run + (i + 1), body: {input}}));
     const output = rows.slice().reverse().map(({custom_id}) =>
       ({custom_id, response: {status_code: 200, body: {status: 'completed'}}}));
-    const bytes = items => new TextEncoder().encode(items.map(row => JSON.stringify(row)).join('\n'));
-    finish(BatchReceipts.reconcile({requests: bytes(moved ? rows.reverse() : rows), output: bytes(output)}));
+    finish(BatchReceipts.reconcile({requests: jsonLines(moved ? rows.reverse() : rows), output: jsonLines(output)}));
   }
   id('swapped').onclick = () => tryPrepared(true);
   id('restore').onclick = () => tryPrepared(example !== 'swapped');
@@ -1075,6 +1097,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   };
   if (new URLSearchParams(location.search).get('case') === 'prepared') tryPrepared(true);
   else if (new URLSearchParams(location.search).get('case') === 'errors') showCoverage(false);
+  else if (new URLSearchParams(location.search).get('case') === 'finish') showFinish();
   else clear(true);
 })();
 </script>

@@ -22,6 +22,8 @@ OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` �
 
 缺回执只说明在所选文件里没找到匹配项。决定是否重试前，先查任务状态和文件是否齐全。浏览器支持 UTF-8 JSONL，合计最多 8 MiB，每份最多 2 万行，嵌套不超过 96 层。大批次请用 Python。[查看示例文件](examples/receipts/TRY.md#中文)
 
+[两条回执都是 HTTP 200，答案也都是 Paris。哪一条需要复核？](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=finish&lang=zh) 评分前，看看原始回执里的 `finish_reason`。
+
 ## Python 命令行
 
 使用 Python 3.9 或更新版本，在仓库根目录运行。也可以解压 [`Batch-Receipts-CLI.zip`](https://github.com/shizhen-yi/batch-proof/releases/latest)，进入包含 `tools` 和 `examples` 的目录。无需安装依赖、联网或填写密钥。
