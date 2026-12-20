@@ -2,6 +2,8 @@
 
 [核对 JSONL 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?lang=zh) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [离线版](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
 
+**编号都对，为什么把退款认成了发票？** [试试这两条请求](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。生成编号后，两行请求被调换了。点“换回示例原文件”，退款回执仍然先到，行号表却能正确指回发票。无需上传文件或填写密钥。
+
 点“试一批 4 条请求”。请求 2 有失败回执，请求 4 没有回执。下载行号表，就能在原文件中找到对应行。要核对自己的批次，可直接在本地打开 [receipts.html](receipts.html)，选择请求、结果和可选的错误文件。无需密钥，不上传文件，不重发任务。
 
 **只有错误文件，怎么查？** 选好请求和错误文件，结果文件留空，点“只核对错误回执”。[用四条请求试试看](examples/receipts/TRY.md#中文)，补上结果文件后，缺少回执的请求从三条变成一条。

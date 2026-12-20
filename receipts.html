@@ -41,6 +41,13 @@ button.primary:hover:enabled,#save:hover:enabled{background:#083e35}
 .opening p:not(.tag,.fine){font-size:18px}
 .tag{color:var(--dark);text-transform:uppercase}
 .samples{margin-top:20px}
+#lesson{border-block:1px solid var(--rule);padding:14px 0;margin:16px 0}
+#lesson p{font-size:15px;margin:8px 0 12px}
+#lesson b{font-size:15px}
+#lesson .pair{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:10px 0}
+.pair span:nth-child(odd){font:600 14px/1.65 ui-monospace,monospace;color:var(--dark)}
+#result[data-state="invalid"] #lesson .pair span:nth-child(odd){color:var(--red)}
+#lesson button{max-width:100%;font-size:14px}
 .bench{display:grid;grid-template-columns:41% 1fr;gap:6%;padding:32px 0;align-items:start}
 .bench section{min-width:0}
 .summary,#explain{margin:12px 0 18px}
@@ -107,6 +114,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     <div class="samples">
       <button id="partial" data-text="partial"></button>
       <button id="conflict" data-text="conflict"></button>
+      <button id="swapped" data-text="swapped"></button>
     </div>
     <p id="sampleNote" class="fine" hidden data-text="sampleNote"></p>
     <noscript>Enable JavaScript to run this file locally. 请启用 JavaScript 后在本地打开。</noscript>
@@ -131,6 +139,12 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       <div class="docket"><span id="source" class="tag"></span><span id="gate"></span></div>
       <h2 tabindex="-1" id="summaryTitle"></h2>
       <p role="status" id="explain"></p>
+      <div id="lesson" hidden>
+        <b data-text="lessonTitle"></b>
+        <div class="pair"><span>01</span><span id="item1"></span><span>02</span><span id="item2"></span></div>
+        <p id="lessonNote"></p>
+        <button id="restore" type="button"></button>
+      </div>
       <div id="outcome" hidden>
         <dl id="counts"></dl>
         <div class="actions"><button id="save" data-text="save" disabled></button></div>
@@ -408,7 +422,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       (input.errors !== undefined && !(input.errors instanceof Uint8Array))
     )
       return fail("invalid_input", "input");
-    var requests = new Map(),
+    var preparedRun = null,
+      requests = new Map(),
       results = new Map(),
       ambiguous = new Set(),
       counts = Object.create(null),
@@ -431,7 +446,18 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
           var old = requests.get(key);
           note("duplicate_request", "requests", line, ["requests", old.line]);
           ambiguous.add(key);
-        } else requests.set(key, { line: line });
+          return;
+        }
+        // Only generated request IDs point to an original line. Receipts
+        // can still arrive in any order. Compare digits without rounding.
+        var prepared = /^bp_([a-f0-9]{32})_([1-9][0-9]*)$/.exec(key);
+        var run = prepared ? prepared[1] : null;
+        if (line === 1) preparedRun = run;
+        else if (run !== preparedRun)
+          throw { code: "mixed_prepared_runs", source: "requests", line: line };
+        if (prepared && prepared[2] !== String(line))
+          throw { code: "prepared_line_mismatch", source: "requests", line: line };
+        requests.set(key, { line: line });
       });
       if (requests.size === 0) throw { code: "empty_requests", source: "requests" };
       [
@@ -542,6 +568,15 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     lead: ['Match results by exact custom_id, even when they arrive out of order. Your files stay in this tab. Nothing is retried.', '按 custom_id 精确匹配，顺序打乱也能核对。文件留在当前页面，不会重发任务。'],
     partial: ['Try 4 requests', '试一批 4 条请求'],
     conflict: ['Try a duplicate receipt', '试一条重复回执'],
+    swapped: ['Try swapped request lines', '试试请求行对调'],
+    swappedTag: ['Example / swapped rows', '示例 / 请求行对调'],
+    restoredTag: ['Example / original rows', '示例 / 恢复原顺序'],
+    lessonTitle: ['Prepared requests in this example', '示例中的请求顺序'],
+    invoice: ['Invoice #104 · originally line 1', '发票 #104 · 原第 1 行'],
+    refund: ['Refund #208 · originally line 2', '退款 #208 · 原第 2 行'],
+    moved: ['Both IDs match. But looking up line 1 in the original would give you the invoice instead of the refund.', '两条编号都能匹配。可按现在的第 1 行回查原稿，退款就会被当成发票。'],
+    putBack: ['Use the original example file', '换回示例原文件'],
+    checkedAgain: ['Only Requests changed. The refund receipt still arrived first. The index now maps request 1 to output 2 and request 2 to output 1.', '只换了请求文件。退款回执仍先到，行号表会把请求 1 指向结果 2，请求 2 指向结果 1。'],
     sampleNote: ['Opening an example clears your selection.', '打开示例将清空已选文件。'],
     sourceTitle: ['Your batch', '选择文件'],
     sameJob: ['Check the job ID. Choose Requests and either Output or Errors. Include both receipt files if available.', '请核对任务 ID，选择同一批次的请求文件和至少一份回执。结果和错误文件都有时，请一并选上。'],
@@ -595,6 +630,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     invalid_id: ['Expected a nonblank custom_id string.', 'custom_id 应为非空白字符串。'],
     invalid_response: ['Expected an error or a response with integer status_code.', '需要错误信息或带整数 status_code 的响应。'],
     empty_requests: ['The request file is empty.', '请求文件为空。'],
+    prepared_line_mismatch: ['A prepared request has moved. Select the exact file you submitted. Leave the receipts in any order.', '准备好的请求换了行。请选提交时的原文件。回执可以乱序。'],
+    mixed_prepared_runs: ['These requests mix different runs or ID formats. Select the file submitted for one job. Keep the original IDs.', '请求混用了不同批次或两种编号。请选择一次提交的原文件，保留原编号。'],
     receipt_in_requests: ['This line looks like a result. Select the original request JSONL for this job and check again.', '这行像是回执。请选择本批次提交时的请求文件，再核对一次。'],
     duplicate_request: ['Repeated request', '请求重复'], duplicate_receipt: ['Repeated receipt', '回执重复'],
     unexpected: ['Unknown ID', '意外编号'], missing: ['Missing receipt', '缺少回执'],
@@ -636,6 +673,17 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       if (selected) id(key).setAttribute('aria-describedby','sampleNote');
       else id(key).removeAttribute('aria-describedby');
     }
+    if (selected) id('swapped').setAttribute('aria-describedby','sampleNote');
+    else id('swapped').removeAttribute('aria-describedby');
+    const lesson = example === 'swapped' || example === 'restored';
+    id('lesson').hidden = !lesson;
+    if (lesson) {
+      const moved = example === 'swapped';
+      put('item1', t(moved ? 'refund' : 'invoice'));
+      put('item2', t(moved ? 'invoice' : 'refund'));
+      put('lessonNote', t(moved ? 'moved' : 'checkedAgain'));
+      put('restore', t(moved ? 'putBack' : 'swapped'));
+    }
     const report = current?.report;
     const state = !report ? 'idle' : current.code === 2 ? 'invalid' : report.status;
     const ready = state === 'review' || state === 'aligned';
@@ -643,7 +691,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     id('run').disabled = busy;
     id('save').disabled = !ready;
     for (const name of fields) {
-      const bad = state === 'invalid' && report.source === name;
+      const bad = !lesson && state === 'invalid' && report.source === name;
       const input = id(name);
       input.closest('label').classList.toggle('misplaced', bad);
       if (bad) input.setAttribute('aria-invalid', 'true');
@@ -734,6 +782,19 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       finish(BatchReceipts.reconcile(files));
     };
   }
+  function tryPrepared(moved) {
+    clear(true);
+    example = moved ? 'swapped' : 'restored';
+    const run = 'bp_11c91e6b134b4e9aab84af1ae15db34c_';
+    const rows = ['Invoice #104', 'Refund #208'].map((input, i) =>
+      ({custom_id: run + (i + 1), body: {input}}));
+    const output = rows.slice().reverse().map(({custom_id}) =>
+      ({custom_id, response: {status_code: 200, body: {status: 'completed'}}}));
+    const bytes = items => new TextEncoder().encode(items.map(row => JSON.stringify(row)).join('\n'));
+    finish(BatchReceipts.reconcile({requests: bytes(moved ? rows.reverse() : rows), output: bytes(output)}));
+  }
+  id('swapped').onclick = () => tryPrepared(true);
+  id('restore').onclick = () => tryPrepared(example !== 'swapped');
   id('run').onclick = async () => {
     const turn = clear(false);
     const files = fields.map(name => id(name).files[0]);
@@ -771,7 +832,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     link.remove();
     setTimeout(() => URL.revokeObjectURL(href), 30000);
   };
-  clear(true);
+  if (new URLSearchParams(location.search).get('case') === 'prepared') tryPrepared(true);
+  else clear(true);
 })();
 </script>
 </body>

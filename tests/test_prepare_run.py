@@ -138,6 +138,49 @@ class PrepareRunTests(unittest.TestCase):
             self.assertEqual(report["counts"], {"unexpected": 2, "missing": 2})
             self.assertFalse(bad.exists())
 
+    def test_check_rejects_moved_or_spliced_prepared_requests_even_when_all_ids_match(self):
+        source = self.write("raw", b'{"custom_id":"clock"}\n{"custom_id":"lamp"}\n')
+        a, b = self.root / "a", self.root / "b"
+        for target in (a, b):
+            self.assertEqual(self.prepare(source, target)[0], 0)
+        first, second = parse_jsonl(a.read_bytes())
+        foreign = parse_jsonl(b.read_bytes())[1]
+        plain = {"custom_id": "lamp"}
+
+        def encode(rows):
+            return b"".join(json.dumps(item).encode() + b"\n" for item in rows)
+
+        for rows, reason, line in [
+            ([second, first], "prepared_line_mismatch", 1),
+            ([first, foreign], "mixed_prepared_runs", 2),
+            ([first, plain], "mixed_prepared_runs", 2),
+            ([plain, second], "mixed_prepared_runs", 2),
+        ]:
+            requests = self.write("requests", encode(rows))
+            output = self.write("output", encode([
+                {"custom_id": row["custom_id"], "response": {"status_code": 200, "body": {"ok": True}}}
+                for row in reversed(rows)
+            ]))
+            errors = self.write("errors", encode([{"custom_id": rows[0]["custom_id"], "error": {}}]))
+            for args in (["output", "--index"], ["output", "--ordered"],
+                         ["errors", "--review"], ["--errors-only", "errors", "--index"]):
+                with self.subTest(ids=reason, args=args, line=line):
+                    dest = self.root / "export"
+                    code, report, stderr = run_cli(str(requests), *args, str(dest), cwd=self.root)
+                    self.assertEqual((code, stderr), (2, ""))
+                    self.assertEqual(report, {"error": reason, "source": "requests", "line": line})
+                    self.assertFalse(dest.exists())
+
+    def test_check_only_reserves_the_exact_generated_id_format(self):
+        ids = ["bp_archive_9", "bp_" + "a" * 32 + "_02", "bp_" + "a" * 32 + "_1\n"]
+        requests = self.write("requests", b"".join(
+            json.dumps({"custom_id": k}).encode() + b"\n" for k in ids))
+        output = self.write("output", b"".join(
+            json.dumps({"custom_id": k, "response": {"status_code": 200, "body": {"ok": True}}}).encode()
+            + b"\n" for k in reversed(ids)))
+        code, report, _ = run_cli(str(requests), str(output), cwd=self.root)
+        self.assertEqual((code, report["matched"]), (0, 3))
+
     def test_nested_id_before_top_level_id_and_crlf(self):
         original = b' {"body":{"custom_id":"same"},"custom_id" : "same","n":3.00e+01} \r\n'
         source = self.write("requests.jsonl", original)

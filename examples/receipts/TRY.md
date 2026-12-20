@@ -39,6 +39,12 @@ Expect exit **1**, `conflict`, zero matches and no new file. In a real submissio
 
 If a file operation fails (exit **2**), stop and check the error. Existing files stay in place. Use fresh output names for another run.
 
+## What if every ID matches but the requests have moved?
+
+[Try the invoice and refund](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared) or open **Try swapped request lines** in the offline HTML. Both receipts match by ID. Looking up the refund at line 1 in the untouched source would lead to invoice #104. Choose **Use the original example file** and save the index. Request 1 now maps to output 2 and request 2 to output 1.
+
+For a CLI check, swap the first two complete rows in a copy of `fresh.jsonl` and use that copy as the request file with a new index destination. Expect `prepared_line_mismatch` on line 1, exit 2 and no index. Combining two runs can produce `mixed_prepared_runs`. Keep the exact request file for each submitted job. The receipts may be out of order.
+
 ## Can a receipt pass as a request?
 
 A receipt can carry the same ID as a request. Try a copy of `requests.jsonl`. Replace its second line with `{"custom_id":"beta","result":{"type":"expired"}}`. In the first command, use your copy and choose a new destination. Expect `receipt_in_requests` at line 2, exit 2 and no export. Use the original file to continue.
@@ -63,6 +69,8 @@ Expect exit **1** and `review`. Request 2 points to error line 1. Requests 1, 3 
 2. 第二个命令给尚未提交的新任务分配独立编号，生成 `fresh.jsonl`。退出码 **0**，状态为 `prepared`。副本含原始提示词，不要分享。命令只在本地写文件。
 3. 第三个命令故意把新编号与旧回执放在一起。退出码 **1**，状态为 `conflict`，匹配数为 0，不会创建 `wrong-job.jsonl`。
 4. 第四个命令只提供请求和错误文件。退出码 **1**，状态为 `review`。在 `errors-only.jsonl` 中，只有请求 2 能确认出错。请求 1、3、4 暂时没有回执。对照第一步的 `lines.jsonl`，请求 1 和 3 其实已经收到结果。直接重试可能重复执行。
+
+[点这里对调发票和退款](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。点“换回示例原文件”，再保存行号表。请求 1 对应结果 2，请求 2 对应结果 1。也可以复制 `fresh.jsonl`，对调副本的前两行，用副本作为请求文件，换个新文件名导出行号表。应在第 1 行提示 `prepared_line_mismatch`，退出码为 2，不生成行号表。混用两个批次时会提示 `mixed_prepared_runs`。
 
 还可以试一次误放回执。复制 `requests.jsonl`，把副本第二行换成 `{"custom_id":"beta","result":{"type":"expired"}}`。用副本重跑第一条命令，目标文件换一个新名字。应在第 2 行看到 `receipt_in_requests`，退出码为 2，不导出文件。
 

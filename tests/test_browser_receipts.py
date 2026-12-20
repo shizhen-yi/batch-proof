@@ -51,6 +51,20 @@ def cases():
     out = []
     out.append(case("reordered_normal", [request("a"), request("b")],
                     [row("b"), row("a")], []))
+    first, second = ("bp_" + "a" * 32 + "_" + str(n) for n in (1, 2))
+    foreign = "bp_" + "b" * 32 + "_2"
+    for name, keys in [
+        ("prepared_intact", [first, second]),
+        ("prepared_mix", [first, foreign]),
+        ("prepared_swap", [second, first]),
+        ("prepared_then_raw", [first, "raw"]),
+        ("raw_then_prepared", ["raw", second]),
+        ("prepared_duplicate", [first, first]),
+        ("similar_not_reserved", [first + "\n", "bp_example_2"]),
+        ("prepared_large_suffix", [first, "bp_" + "a" * 32 + "_" + "9" * 5000]),
+    ]:
+        out.append(case(name, [request(k) for k in keys], [row(k) for k in reversed(keys)]))
+        out.append(case(name + "_errors_only", [request(k) for k in keys], None, [row(keys[0], error_marker=True)]))
     out.append(case("unicode_and_spaces", [request(" 中文-Δ ")],
                     [row(" 中文-Δ ")], []))
     out.append(case("output_only", [request("a"), request("b")],

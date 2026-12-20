@@ -117,7 +117,7 @@ def receipt(row, source, line):
 # The rest of the request must survive byte for byte. Re-serializing a
 # decoded row would change whitespace, escaping and some numeric values.
 _DECODER = json.JSONDecoder()
-_PREPARED_ID = re.compile(r"bp_[a-f0-9]{32}_[1-9][0-9]*")
+_PREPARED_ID = re.compile(r"bp_([a-f0-9]{32})_([1-9][0-9]*)")
 
 
 def replace_id(raw, new_id):
@@ -209,12 +209,23 @@ def reconcile(args):
                 entry["first"] = dict(source=first[0], line=first[1])
             notes.append(entry)
 
+    # A prepared request line is also a pointer into the untouched source.
+    # Only receipts can be shuffled freely. Ordinary IDs have no such contract.
+    prepared_run = None
     for key, line, row, raw in records(args.requests, "requests"):
         if key in requests:
             note("duplicate_request", "requests", line, ("requests", requests[key][0]))
             ambiguous.add(key)
-        else:
-            requests[key] = (line, raw if args.review else None)
+            continue
+        prepared = _PREPARED_ID.fullmatch(key)
+        run = prepared.group(1) if prepared else None
+        if line == 1:
+            prepared_run = run
+        elif run != prepared_run:
+            raise Invalid("mixed_prepared_runs", "requests", line)
+        if prepared and prepared.group(2) != str(line):
+            raise Invalid("prepared_line_mismatch", "requests", line)
+        requests[key] = (line, raw if args.review else None)
     if not requests:
         raise Invalid("empty_requests", "requests")
 

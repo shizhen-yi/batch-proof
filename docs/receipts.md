@@ -24,6 +24,19 @@ If you submit, use the **exact prepared file** and keep it alongside the provide
 
 Never regenerate IDs for a submitted job. The checker cannot prove who produced a receipt or detect mislabeled files that share the same IDs. If your workflow requires the original IDs, skip this step and check the provider's job and file references.
 
+### When every receipt matches but the request file changed
+
+[Swap an invoice and a refund](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). If you sort a prepared request file, a receipt can still match by ID while `request_line` now points to a different item in the original file. Keep the submitted request lines in their original order. Receipts can come back in **any** order.
+
+The browser and CLI reserve the exact ID shape `bp_<32 lowercase hex digits>_<positive decimal line without leading zeros>` for `--prepare`. Requests with ordinary IDs can still use any order. In a prepared file, the first occurrence of each ID must refer to the current line and all requests must use one run token. A repeated ID remains a conflict.
+
+| CLI error (exit 2) | What to check |
+| --- | --- |
+| `prepared_line_mismatch` | A prepared line has moved. Check for a sort, a removed row or a review subset. |
+| `mixed_prepared_runs` | Two runs were joined, or ordinary and prepared IDs were mixed. |
+
+No index, review file or ordered results are written for either error. Use the exact submitted file for one job. A `--review` subset may retain nonconsecutive IDs and is for inspection. Never run `--prepare` again on a submitted job. An intact prefix with the last rows removed can still pass if its receipts also end there. The ID check cannot verify the original payload or the service that produced the files.
+
 ### Check files with Python
 
 Use Python 3.9+ on local copies of a finished batch. The script never submits requests or calls a service.
@@ -89,6 +102,10 @@ python3 tools/reconcile.py requests.jsonl --prepare run-a.jsonl
 新文件只替换最外层 `custom_id`。每条编号由 `bp_`、本次生成的 UUID 和原行号组成。行序和其他字节不变，含原提示词和输入，请妥善保管。命令会先把新行保存在内存，确认无误才新建文件。拒绝重复编号、已经准备过的编号和已存在的目标文件。命令不提交任务。
 
 请在支持硬链接的本地私有目录中操作。工具写完临时副本才生成目标文件。仅在退出码为 0、状态为 `prepared` 且 `written` 与预期行数一致时继续。若中途强制退出，检查目录中是否有含原文的 `.batch-proof-` 临时目录。
+
+[试试将发票和退款对调](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。网页和命令行保留 `bp_<32 位小写十六进制字符>_<不带前导零的正整数>` 这种编号格式。使用这种编号时，所有请求须来自同一次准备，编号中的原行号须与当前行一致。回执可以乱序。普通编号仍可按原来的方式使用。
+
+如果准备好的请求被重排或中间少了一行，会提示 `prepared_line_mismatch`。把两批请求拼接或混入普通编号时，会提示 `mixed_prepared_runs`。这两种情况会指出请求行号，命令行退出码为 2，网页和命令行都不导出。请找回当时提交的完整请求文件。`--review` 生成的子集可能跳号，只供人工核对。若请求与回执一起缺少末尾几行，仍可能通过。仅凭编号也无法核实正文或服务商来源。
 
 若决定提交，请使用并保存这一份 `run-a.jsonl`。核对时把它作为 `--index` 的请求文件，按 `request_line` 回到未改动的原始文件查旧编号。下一批仍从原件生成。已经提交的任务切勿改号。需要保留原编号的流程请跳过这一步，另核对服务商的批次和文件记录。独立编号只能减少误混，不能证明回执来源。
 

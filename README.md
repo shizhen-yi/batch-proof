@@ -2,6 +2,8 @@
 
 [Check batch receipts](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html) · [Try a source-row check](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Offline editions](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
 
+**Every ID matches. Why is a refund showing up as an invoice?** [Try the two-row example](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). The request lines were flipped after `--prepare`. Choose **Use the original example file**. The refund receipt still comes first, but the index now points to the right invoice. No upload or API key needed.
+
 Select **Try 4 requests**. Request 2 failed. Request 4 has no receipt. Save the line index to see where each result went. To check your own batch, open [receipts.html](receipts.html) locally and pick the requests, output and optional error file. No API key, uploads or retries.
 
 **Only have the error file?** Pick Requests and Errors, leave Output blank, then choose **Check errors only**. The [four-request example](examples/receipts/TRY.md#when-you-only-have-the-error-file) shows why three missing receipts can shrink to one when you add Output.
