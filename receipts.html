@@ -460,7 +460,24 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       }
     }
   }
-  function receipt(row, source, line) {
+  // Only explicit operation tags can rule out a match. Keep unknown formats unclassified.
+  var operations = new Map([
+    ["/v1/chat/completions", "chat.completion"],
+    ["/v1/completions", "text_completion"],
+    ["/v1/responses", "response"],
+    ["/v1/embeddings", "embedding"],
+    ["/v1/score", "score"],
+    ["/score", "score"],
+  ]);
+  function outputOperation(body) {
+    var tag = body.object, data = body.data;
+    if (tag === "chat.completion" || tag === "text_completion" || tag === "response") return tag;
+    if (tag !== "list" || !Array.isArray(data) || !data.length || !isObj(data[0])) return;
+    var kind = data[0].object;
+    if ((kind === "embedding" || kind === "score") &&
+        data.every(function (item) { return isObj(item) && item.object === kind; })) return kind;
+  }
+  function receipt(row, source, line, expected) {
     if (has(row, "error") && row.error !== null) return "error";
     var response = row.response;
     if (
@@ -476,6 +493,10 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     var body = response.body;
     if (!isObj(body) || Object.keys(body).length === 0) return "empty_body";
     if (has(body, "error") && body.error !== null) return "error";
+    if (expected) {
+      var actual = outputOperation(body);
+      if (actual && actual !== expected) return "operation_mismatch";
+    }
     if (has(body, "status") && val(body.status) !== "completed") return "incomplete";
     if (has(body, "incomplete_details") && pyTruthy(body.incomplete_details)) return "incomplete";
     if (has(body, "refusal") && pyTruthy(body.refusal)) return "refusal";
@@ -567,7 +588,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
           throw { code: "mixed_prepared_runs", source: "requests", line: line };
         if (prepared && prepared[2] !== String(line))
           throw { code: "prepared_line_mismatch", source: "requests", line: line };
-        requests.set(key, { line: line });
+        requests.set(key, { line: line, expected: operations.get(row.url) });
       });
       if (requests.size === 0) throw { code: "empty_requests", source: "requests" };
       [
@@ -577,8 +598,9 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         if (!pair[1]) return;
         eachRecord(pair[1], pair[0], function (parsed, line) {
           var key = parsed.key,
-            reason = receipt(parsed.row, pair[0], line);
-          if (!requests.has(key)) note("unexpected", pair[0], line);
+            request = requests.get(key),
+            reason = receipt(parsed.row, pair[0], line, request && request.expected);
+          if (!request) note("unexpected", pair[0], line);
           if (results.has(key)) {
             var first = results.get(key);
             note(
@@ -612,7 +634,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       }
     });
     var conflicts =
-      ambiguous.size > 0 || !!counts.unexpected || !!counts.unexpected_success_in_errors;
+      ambiguous.size > 0 || !!counts.unexpected || !!counts.unexpected_success_in_errors ||
+      !!counts.operation_mismatch;
     var clean = !conflicts && review === 0,
       total = 0;
     Object.keys(counts).forEach(function (k) {
@@ -776,6 +799,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     duplicate_request: ['Repeated request', '请求重复'], duplicate_receipt: ['Repeated receipt', '回执重复'],
     unexpected: ['Unknown ID', '意外编号'], missing: ['Missing receipt', '缺少回执'],
     cross_file_duplicate: ['ID in both files', '两个文件都有同一编号'],
+    operation_mismatch: ['Wrong response type', '回执类型不符'],
+    operationNote: ['The response type conflicts with the requested operation. Check that both files came from the same job before exporting.', '回执类型与请求接口不符。请先核对这两份文件是否来自同一批任务，再导出。'],
     unexpected_success_in_errors: ['Success in errors', '错误文件出现成功回执'],
     error: ['Error', '错误'], http_failure: ['HTTP failure', 'HTTP 异常'], empty_body: ['Empty body', '正文为空'],
     incomplete: ['Incomplete', '未完成'], refusal: ['Refusal', '拒答'], length: ['Length limit', '长度超限'],
@@ -959,7 +984,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       return;
     }
     const summary = example === 'finish' ? 'finishNote' : partial ? 'partialNote' : state + 'Note';
-    put('explain', t(summary));
+    put('explain', t(report.counts.operation_mismatch ? 'operationNote' : summary));
     put('why', t(ready ? 'privacy' : 'noIndex'));
     const missing = report.counts.missing || 0;
     const totals = partial

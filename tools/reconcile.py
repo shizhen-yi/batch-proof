@@ -6,7 +6,7 @@ import os
 import re
 import tempfile
 import uuid
-from collections import Counter
+from collections import Counter, namedtuple
 from pathlib import Path
 import sys
 
@@ -122,7 +122,34 @@ def compare_draft(approved, draft):
             "issues_omitted": sum(counts.values()) - len(issues)}, int(bool(counts))
 
 
-def receipt(row, source, line):
+# Compare explicit operation tags only. Do not infer a job from the model,
+# an ID prefix, or field names inside a prompt or generated content.
+_Request = namedtuple("_Request", "line raw expected")
+_OPERATIONS = {
+    "/v1/chat/completions": "chat.completion",
+    "/v1/completions": "text_completion",
+    "/v1/responses": "response",
+    "/v1/embeddings": "embedding",
+    "/v1/score": "score",
+    "/score": "score",
+}
+
+
+def output_operation(body):
+    tag = body.get("object")
+    if tag in ("chat.completion", "text_completion", "response"):
+        return tag
+    data = body.get("data")
+    if tag != "list" or not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        return None
+    kind = data[0].get("object")
+    if kind in ("embedding", "score") and all(
+            isinstance(item, dict) and item.get("object") == kind for item in data):
+        return kind
+    return None
+
+
+def receipt(row, source, line, expected):
     """Classify explicit transport and completion signals, never infer quality."""
     response = row.get("response")
     if row.get("error") is not None:
@@ -138,6 +165,10 @@ def receipt(row, source, line):
         return "empty_body"
     if body.get("error") is not None:
         return "error"
+    if expected:
+        actual = output_operation(body)
+        if actual and actual != expected:
+            return "operation_mismatch"
     if body.get("status", "completed") != "completed" or body.get("incomplete_details"):
         return "incomplete"
     if body.get("refusal"):
@@ -250,9 +281,9 @@ def new_file(path, rows):
 
 def index_rows(requests, results):
     """One line reference per request, without request IDs or payloads."""
-    for key, (line, _) in requests.items():
+    for key, req in requests.items():
         source, number, status, _ = results.get(key, (None, None, "missing", None))
-        row = {"request_line": line, "receipt_source": source,
+        row = {"request_line": req.line, "receipt_source": source,
                "receipt_line": number, "status": status}
         yield json.dumps(row, separators=(",", ":")).encode("ascii")
 
@@ -276,7 +307,7 @@ def reconcile(args):
     prepared_run = None
     for key, line, row, raw in records(args.requests, "requests"):
         if key in requests:
-            note("duplicate_request", "requests", line, ("requests", requests[key][0]))
+            note("duplicate_request", "requests", line, ("requests", requests[key].line))
             ambiguous.add(key)
             continue
         prepared = _PREPARED_ID.fullmatch(key)
@@ -287,7 +318,9 @@ def reconcile(args):
             raise Invalid("mixed_prepared_runs", "requests", line)
         if prepared and prepared.group(2) != str(line):
             raise Invalid("prepared_line_mismatch", "requests", line)
-        requests[key] = (line, raw if args.review else None)
+        url = row.get("url")
+        expected = _OPERATIONS.get(url) if isinstance(url, str) else None
+        requests[key] = _Request(line, raw if args.review else None, expected)
     if not requests:
         raise Invalid("empty_requests", "requests")
 
@@ -295,8 +328,9 @@ def reconcile(args):
         if path is None:
             continue
         for key, line, row, raw in records(path, source):
-            reason = receipt(row, source, line)
-            if key not in requests:
+            request = requests.get(key)
+            reason = receipt(row, source, line, request.expected if request else None)
+            if request is None:
                 note("unexpected", source, line)
             if key in results:
                 first = results[key]
@@ -312,7 +346,7 @@ def reconcile(args):
 
     matched = 0
     review = []
-    for key, (line, raw) in requests.items():
+    for key, (line, raw, _) in requests.items():
         if key in ambiguous:
             continue
         if key not in results:
@@ -325,7 +359,8 @@ def reconcile(args):
             note(reason, source, number, ("requests", line))
         review.append(raw)
 
-    conflicts = bool(ambiguous or counts["unexpected"] or counts["unexpected_success_in_errors"])
+    conflicts = bool(ambiguous or counts["unexpected"] or counts["unexpected_success_in_errors"]
+                     or counts["operation_mismatch"])
     clean = not conflicts and not review
     written = 0
     if args.ordered and clean:

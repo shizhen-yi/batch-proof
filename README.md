@@ -61,6 +61,8 @@ The same two IDs can hide a missing attachment. [Compare two fictional drafts](e
 
 **Every ID matches. Why is a refund showing up as an invoice?** [Try the two-row example](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). The request lines were flipped after `--prepare`. Choose **Use the original example file**. The refund receipt still comes first, but the index now points to the right invoice. No upload or API key needed.
 
+**Both IDs match. Why did chat return two scores?** [Try the same output with two request files](examples/receipts/TRY.md#two-ids-match-but-both-replies-are-scores). [See which operation types are checked](docs/receipts.md#when-chat-requests-meet-scores).
+
 **Check which file you selected.** A row like `{"custom_id":"r1","result":{"type":"expired"}}` in Requests is a receipt. The browser points to its line and the CLI returns `receipt_in_requests`. Select the original requests for that job and check again. [See which rows are flagged](docs/receipts.md#check-files-with-python).
 
 Two jobs that reuse IDs can look aligned even when you open the wrong results. Before a new submission, [prepare a fresh request file](docs/receipts.md#before-you-submit-a-new-job) with run-specific IDs. Keep it private. It contains the prompts. Leave submitted jobs unchanged.

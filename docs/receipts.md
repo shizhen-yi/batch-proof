@@ -55,12 +55,28 @@ The browser, CLI and `--prepare` also reject request rows whose top-level `resul
 | --- | --- | --- |
 | 0 | `aligned` | Every request has one matching result with a 2xx response and a nonempty body object, without a recognized failure signal. `--ordered` or `--index` can write. |
 | 1 | `review` | At least one result is missing or flagged. `--review` copies flagged requests in input order. `--index` covers every request. |
-| 1 | `conflict` | Duplicate request, repeated receipt, unexpected ID or a success response in the errors file. No export runs. |
+| 1 | `conflict` | Duplicate request, repeated receipt, unexpected ID, conflicting operation types or a success response in the errors file. No export runs. |
 | 2 | Input or file error | Check the source and line in the error report. Fix malformed data, duplicate JSON keys or file access first. On a write error, check free space, permissions and hard link support. |
 
 A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The first 24 diagnostics use one-based line numbers. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
 
 `receipts_only` means the script checks delivery and selected explicit failure signals. These include status 0, non-2xx responses, errors, incomplete status, length limits, filtering and refusals in common choices or output parts. It checks every choice. It does not validate all provider schemas or decide whether a model gave a correct or useful answer. An unfamiliar body can pass. The browser's [source-row check](engine.md) is a separate exercise.
+
+### When chat requests meet scores
+
+[Try two file pairs](../examples/receipts/TRY.md#two-ids-match-but-both-replies-are-scores). The [chat requests](https://github.com/vllm-project/vllm/blob/140918cf399d4e2d2b8df6dd403cf905ea954912/examples/features/openai_batch/README.md#L43-L44) and [score requests](https://github.com/vllm-project/vllm/blob/140918cf399d4e2d2b8df6dd403cf905ea954912/examples/features/openai_batch/README.md#L268-L269) in the vLLM run-batch guide reuse two IDs. We deliberately paired the chat requests with the [score results](https://github.com/vllm-project/vllm/blob/140918cf399d4e2d2b8df6dd403cf905ea954912/examples/features/openai_batch/README.md#L284-L285). Batch Proof 0.8.2 exported both rows. Now `operation_mismatch` blocks all exports. Check the job record and the file pair. Keep the original files intact.
+
+The check compares the request `url` with `response.body.object` on a successful HTTP response without an explicit error. For `list` it requires a nonempty `data` array whose items all declare the same supported type.
+
+| Exact request path | Expected result |
+| --- | --- |
+| `/v1/chat/completions` | `chat.completion` |
+| `/v1/completions` | `text_completion` |
+| `/v1/responses` | `response` |
+| `/v1/embeddings` | `list` of `embedding` |
+| `/score` or `/v1/score` | `list` of `score` |
+
+Unknown paths, missing tags and mixed lists skip this check. Matching types cannot establish provenance. This is a local file experiment. The guide’s [illustrative chat output](https://github.com/vllm-project/vllm/blob/140918cf399d4e2d2b8df6dd403cf905ea954912/examples/features/openai_batch/README.md#L82-L83) lacks `response.status_code`, so it still yields `invalid_response`. Use your actual saved output. No live vLLM job was run.
 
 ### HTTP 200 with `finish_reason: null`
 
@@ -155,12 +171,18 @@ python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index err
 | --- | --- | --- |
 | 0 | `aligned` | 每条请求都有唯一对应的 2xx 结果，正文为非空对象，未发现已知失败信号。此时可用 `--ordered` 按请求顺序写出原始结果，或用 `--index` 导出行号。 |
 | 1 | `review` | 有缺失或异常。`--review` 只写出需要复查的原始请求，保留原顺序。`--index` 覆盖所有请求。 |
-| 1 | `conflict` | 请求编号重复、回执重复、出现多余编号，或错误文件中有成功结果。暂停所有导出。 |
+| 1 | `conflict` | 请求编号重复、回执重复、出现多余编号、请求与回执类型冲突，或错误文件中有成功结果。暂停所有导出。 |
 | 2 | 数据或文件错误 | 检查行号、重复 JSON 字段、文件权限和目标路径。写入失败时请检查磁盘空间和硬链接支持。 |
 
 同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。只显示前 24 条定位信息，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
 
 `receipts_only` 只核对回执和部分明确的异常信号，包括状态码 0、非 2xx、未完成、截断、过滤和拒绝。每个候选回答都会检查。陌生的正文结构可能通过，内容是否正确仍需人工判断。如果把不同批次的同名编号放在一起，可能错配。浏览器里的展签来源核对是另一项独立练习。
+
+### 聊天请求配上了评分结果
+
+[试试两组文件](../examples/receipts/TRY.md#两个编号都对为什么拿到了分数)。vLLM 文档里的聊天请求和评分请求复用了两个编号。我们故意把聊天请求与评分回执放在一起，0.8.2 版会导出两行。新版报 `operation_mismatch` 并阻止所有导出。请核对任务记录和原文件，不要改写编号。
+
+对于 HTTP 成功且没有明确错误的回执，工具比较请求 `url` 和 `response.body.object`。[上表](#when-chat-requests-meet-scores)列出能识别的路径和类型。列表必须非空，且每项明确标为同一类向量或分数。路径未知、缺少类型标记或列表混合时跳过这项检查。类型一致也不能证明来源。文档里展示的聊天结果缺少 `response.status_code`，仍会报 `invalid_response`。本例仅核对公开文件，没有运行 vLLM。
 
 [试试两条 HTTP 200 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=finish&lang=zh)。两条模拟答案都是 Paris。结果第 1 行对应请求 2，`finish_reason` 明确是 `null`，工具标记为 `null_finish_reason`，提示复核。结果第 2 行对应请求 1，结束原因是 `stop`。
 

@@ -1,0 +1,2 @@
+{"custom_id":"row-2","response":{"status_code":200,"body":{"object":"list","data":[{"index":0,"object":"score","score":0.03}]}}}
+{"custom_id":"row-1","response":{"status_code":200,"body":{"object":"list","data":[{"index":0,"object":"score","score":0.95}]}}}

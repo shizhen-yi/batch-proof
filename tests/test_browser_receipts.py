@@ -137,6 +137,18 @@ def cases():
     out.append(case("unexpected_success_in_errors", [request("a")], [], [row("a")]))
     out.append(case("deep_utf8_bytes", jsonl([request("深"), request("é")], ensure_ascii=False),
                     jsonl([row("é"), row("深")], ensure_ascii=False), []))
+    # A scoring job and a chat job may reuse every ID.
+    score = row("a", body={"object": "list", "data": [{"object": "score"}]})
+    vector = row("a", body={"object": "list", "data": [{"object": "embedding"}]})
+    for path, reply in [
+        ("/v1/chat/completions", score), ("/score", score), ("/v1/score", vector),
+        ("/v1/embeddings", vector), ("/v1/completions", row("a", body={"object": "response"})),
+        ("/v1/responses", row("a", body={"object": "text_completion"})),
+        ("/v1/responses", row("a", body={"object": "list", "data": [
+            {"object": "score"}, {"object": "embedding"}]})),
+        ("/custom", score),
+    ]:
+        out.append(case(f"operation_{len(out)}", [dict(request("a"), url=path)], [reply]))
     req = [request("a"), request("b")]
     err = row("b", error_marker=True)
     out.extend([

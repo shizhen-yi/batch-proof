@@ -71,6 +71,25 @@ Only questions 10 and 20 change between the two fictional runs. The old answers 
 
 Omit `--rows 27` for 50,000 questions and 5,000 wrong answers. The script exits 0 when all four expected outcomes hold.
 
+## Two IDs match but both replies are scores
+
+You asked for two chat replies. Both IDs come back with HTTP 200. Open `examples/receipts/operation/results.jsonl`. What would you put in the chat column?
+
+Run these from the same shell in the folder containing `tools` and `examples`. The first command deliberately exits **1**. The results contain scores, so both rows report `operation_mismatch` and export stops.
+
+```sh
+sample=examples/receipts/operation
+python3 tools/reconcile.py "$sample/chat.jsonl" "$sample/results.jsonl"
+```
+
+Keep the same results. Switch to the score requests that produced them in this fictional example.
+
+```sh
+python3 tools/reconcile.py "$sample/score.jsonl" "$sample/results.jsonl"
+```
+
+Expect **0**, `aligned` and `matched` equal to 2. The scores are in reverse order. A type match alone cannot tell you which scoring job they came from. The browser checker accepts the same file pairs. Keep the example local. It contains simulated data and model names.
+
 ## Did the retry keep the attachment?
 
 In this fictional example, a retry script copied the question about a museum label but dropped the file. Both IDs survived. The draft also reverses the rows. Compare it **before** assigning new IDs.
@@ -92,6 +111,25 @@ For your own job, save only the original rows you independently chose as `approv
 ## 中文
 
 进入同时包含 `tools` 和 `examples` 的目录，使用 Python 3.9 或更新版本。无需联网、密钥或其他依赖。样例缺少实际服务参数，仅用于本地练习。输出文件请放在支持硬链接的私有目录，并使用新文件名。
+
+### 两个编号都对，为什么拿到了分数？
+
+你要的是两条聊天回复。两条结果都返回 HTTP 200。打开 `examples/receipts/operation/results.jsonl` 看看，哪条可以放进聊天记录？
+
+在包含 `tools` 和 `examples` 的目录里，用同一个终端依次执行。第一条命令预期退出码为 **1**，两条都显示 `operation_mismatch`，停止导出。
+
+```sh
+sample=examples/receipts/operation
+python3 tools/reconcile.py "$sample/chat.jsonl" "$sample/results.jsonl"
+```
+
+保留同一份结果，改用这组虚构分数对应的评分请求。
+
+```sh
+python3 tools/reconcile.py "$sample/score.jsonl" "$sample/results.jsonl"
+```
+
+这次退出码为 **0**，状态为 `aligned`，`matched` 是 2。结果顺序颠倒不影响核对。类型相同仍不能证明分数来自哪一批。也可以在网页上分别选择这两组文件。数据和模型名都是模拟的，仅用于本地演示。
 
 ### 重试时附件还在吗？
 

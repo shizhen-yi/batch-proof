@@ -23,6 +23,10 @@ def req(key):
     return {"custom_id": key, "body": {"prompt": "private text"}}
 
 
+def score(key):
+    return ok(key, {"object": "list", "data": [{"object": "score", "score": 1.0}]})
+
+
 def encode(rows):
     return b"".join((json.dumps(r)+"\n").encode() for r in rows)
 
@@ -192,6 +196,61 @@ class Reconcile(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], [status for _, status in cases])
         self.assertEqual([row["receipt_line"] for row in rows], list(range(len(rows), 0, -1)))
         self.assertNotIn(b"private", self.dest.read_bytes())
+
+    def test_operation_mismatch_blocks_cross_endpoint_exports_without_payloads(self):
+        requests = [dict(req("private-a"), url="/v1/chat/completions"),
+                    dict(req("private-b"), url="/v1/score")]
+        output = [score("private-b"),
+                  score("private-a")]
+        report = self.run_case(1, requests, output, [], "--index")
+        self.assertEqual(report["status"], "conflict")
+        self.assertEqual(report["matched"], 1)
+        self.assertEqual(report["counts"], {"operation_mismatch": 1})
+        self.assertEqual([x["line"] for x in report["issues"]], [2])
+        self.assertEqual([x["source"] for x in report["issues"]], ["output"])
+        self.assertEqual(report["issues"][0]["first"], {"source": "requests", "line": 1})
+        self.assertFalse(self.dest.exists())
+        self.assertNotIn(b"private", json.dumps(report).encode())
+        for option in ("--ordered", "--review"):
+            with self.subTest(option=option):
+                repeated = self.run_case(1, requests, output, [], option)
+                self.assertEqual(repeated["status"], "conflict")
+                self.assertEqual(repeated["counts"], {"operation_mismatch": 1})
+                self.assertFalse(self.dest.exists())
+
+    def test_operation_matching_keeps_score_and_chat_receipts_aligned(self):
+        requests = [dict(req("score-a"), url="/v1/score"),
+                    dict(req("chat-a"), url="/v1/chat/completions")]
+        output = [ok("chat-a", {"object": "chat.completion"}),
+                  score("score-a")]
+        report = self.run_case(0, requests, output, [], "--ordered")
+        self.assertEqual((report["status"], report["matched"], report["written"]),
+                         ("aligned", 2, 2))
+        self.assertEqual([json.loads(x)["custom_id"] for x in self.dest.read_bytes().splitlines()],
+                         ["score-a", "chat-a"])
+
+    def test_operation_unknown_or_malformed_does_not_guess_a_mismatch(self):
+        requests = [dict(req("private-a"), url="/v1/unknown"),
+                    dict(req("private-b"), url="/v1/chat/completions")]
+        output = [score("private-a"),
+                  {"custom_id": "private-b", "response": {"status_code": 200,
+                   "body": {"object": "mystery", "text": "private"}}}]
+        report = self.run_case(0, requests, output, [], "--index")
+        self.assertEqual(report["counts"], {})
+        self.assertEqual(report["status"], "aligned")
+        self.assertEqual(report["matched"], 2)
+
+    def test_operation_tags_must_be_explicit_and_consistent(self):
+        items = [{"object": "embedding"}, {"object": "score"}]
+        mixed = {"object": "list", "data": items}
+        requests = [dict(req(k), url="/v1/responses") for k in "abcdef"]
+        outputs = [ok("a", mixed), ok("b", {"object": "list", "data": []}),
+                   ok("c", {"object": "response"}), ok("d", {"object": "text_completion"}),
+                   ok("e", {"object": "chat.completion"}, 400),
+                   ok("f", {"object": "list", "data": items[:1]})]
+        result = self.run_case(1, requests, outputs)
+        self.assertEqual(result["matched"], 3)
+        self.assertEqual(result["counts"], {"operation_mismatch": 2, "http_failure": 1})
 
     def test_corrupt_inputs_cannot_trigger_exports(self):
         for raw in (b"", b"[]\n", b"\n", b"\xff", b'{"custom_id":"a","custom_id":"b"}',

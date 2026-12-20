@@ -61,6 +61,8 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 
 **编号都对，为什么把退款认成了发票？** [试试这两条请求](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。生成编号后，两行请求被调换了。点“换回示例原文件”，退款回执仍然先到，行号表却能正确指回发票。无需上传文件或填写密钥。
 
+**聊天请求为什么收到了两个分数？** [用同一份结果试试两份请求](examples/receipts/TRY.md#两个编号都对为什么拿到了分数)。[查看能识别的类型](docs/receipts.md#聊天请求配上了评分结果)。
+
 **检查文件类型。** 如果把 `{"custom_id":"r1","result":{"type":"expired"}}` 放进请求文件，网页会标出行号，命令行会返回 `receipt_in_requests`。换回提交时的请求清单再核对。[查看拦截规则](docs/receipts.md#中文)
 
 两批任务都用了同一个编号时，拿错回执也可能显示匹配。提交新任务前，可用 [`--prepare` 生成一份独立编号的请求文件](docs/receipts.md#中文)。文件含原始提示词，务必妥善保管。已提交的批次请保留原编号。
