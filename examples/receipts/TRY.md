@@ -59,11 +59,23 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl --errors-onl
 
 Expect exit **1** and `review`. Request 2 points to error line 1. Requests 1, 3 and 4 have no receipt **in this file**. Compare the new index with `lines.jsonl`. The output file accounts for 1 and 3. Retrying all three could repeat work.
 
+## What if all 27 IDs match the wrong batch?
+
+Run this separately from the repository root or the extracted CLI folder. Keep the `tools` and `examples` folders together. The experiment creates its own temporary files and needs no network connection, API key or model.
+
+```sh
+python3 examples/receipts/run_mixup.py --rows 27
+```
+
+Only questions 10 and 20 change between the two fictional runs. The old answers still match all 27 IDs, but a separate arithmetic check finds **2 wrong answers**. Fresh IDs stop the file swap before export. Relabeling the old answers with current IDs defeats that check. Keep the original file references for each job.
+
+Omit `--rows 27` for 50,000 questions and 5,000 wrong answers. The script exits 0 when all four expected outcomes hold.
+
 ## 中文
 
 进入同时包含 `tools` 和 `examples` 的目录，使用 Python 3.9 或更新版本。无需联网、密钥或其他依赖。样例缺少实际服务参数，仅用于本地练习。输出文件请放在支持硬链接的私有目录，并使用新文件名。
 
-依次运行上面四个命令。
+依次运行上面前四条 `tools/reconcile.py` 命令。最后的错批实验可以单独跑。
 
 1. 第一个命令生成 `lines.jsonl`。退出码 **1**，状态为 `review`，共四行。请求 1 和 3 分别在结果文件第 2、1 行。请求 2 失败，错误在错误文件第 1 行。请求 4 缺少回执，是否需要重试还得先查任务最终状态。
 2. 第二个命令给尚未提交的新任务分配独立编号，生成 `fresh.jsonl`。退出码 **0**，状态为 `prepared`。副本含原始提示词，不要分享。命令只在本地写文件。
@@ -77,3 +89,15 @@ Expect exit **1** and `review`. Request 2 points to error line 1. Requests 1, 3 
 两个批次若都从 `alpha` 开始编号，拿错文件也可能匹配。真实任务请保留提交时的那份文件，核对时原样使用。已经提交的任务不要重新编号。请另行核对任务对应的文件和回答内容。
 
 若退出码为 **2**，请先检查错误。程序不会覆盖已有文件，重试时请换新文件名。
+
+### 27 条编号都匹配，为什么答案还是错了？
+
+在仓库根目录或解压后的命令行工具目录运行下面的命令。请将 `tools` 和 `examples` 保留在一起。实验只用临时文件和虚构数据，无需联网、密钥或模型。
+
+```sh
+python3 examples/receipts/run_mixup.py --rows 27
+```
+
+两批只改了第 10、20 题。把旧答案配到新题上，27 个编号全匹配，另做算术核对时会发现 **2 条错误**。分批生成新编号能拦住这次错配。给旧答案重贴新编号仍可能通过，所以要保留每次任务对应的文件记录。
+
+去掉 `--rows 27` 会跑 50,000 条，预期出现 5,000 条错误。四种情形都与预期相符时，脚本退出码为 0。

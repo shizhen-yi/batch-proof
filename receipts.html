@@ -114,6 +114,23 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
 #sampleAction{margin-top:12px}
 #sampleAction button{margin-top:10px}
 #sampleAction a{display:block;color:var(--dark);text-underline-offset:3px;margin-top:12px;font-size:15px}
+#rowNote{margin:10px 0 0;border:0;border-top:1px dashed var(--rule)}
+#rowNote summary{color:var(--dark);font-size:15px;line-height:1.5}
+#rowNote p{margin:0 0 8px}
+#noteLines{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+#noteLines button{margin-top:4px;padding:6px 0;font:600 16px var(--mono)}
+#noteLines button[aria-pressed=true]{background:var(--dark);color:white;text-decoration:underline;text-underline-offset:4px}
+#rowNote label{display:block;min-height:0;border:none;font-size:15px;font-weight:600;padding:0}
+#rowNote label:hover{background:none}
+#noteReason{display:block;resize:vertical;width:100%;min-height:5em;border:1px solid var(--dim);border-radius:3px;padding:8px;background:#fff;color:var(--ink);font:inherit;line-height:1.45;font-size:16px;margin-top:6px}
+#rowNote :is(textarea,a):focus-visible{outline:3px solid #066da6;outline-offset:3px}
+#noteReview{margin-top:14px;padding:12px;background:var(--paper);border-left:3px solid var(--dark)}
+#noteDraft{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 var(--mono);margin:8px 0 12px}
+#rowNote .noteActions{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+#rowNote .noteActions button{min-width:0}
+#rowNote .noteActions a{display:inline-flex;min-height:44px;align-items:center;margin:0}
+#noteNotice{font-size:14px;color:var(--dark);margin-top:6px}
+#noteNotice:empty{display:none}
 #fileMap{font:13px/1.6 var(--mono);white-space:pre-line}
 @media(max-width:480px){#linePreview table{font-size:13px}#linePreview th:first-child{width:26%}}
 .walk .opening{padding:16px 0}
@@ -172,7 +189,33 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         <div id="sampleAction" hidden>
           <p id="samplePrompt"></p>
           <button type="button" class="primary" id="toggleOutput"></button>
-          <a id="trialLink" target="_blank" rel="noopener noreferrer"></a>
+          <details id="rowNote">
+            <summary id="trialLink" data-text="trial"></summary>
+            <p id="noteHint" class="fine" data-text="noteHint"></p>
+            <div id="noteLines" role="group" aria-labelledby="trialLink" aria-describedby="noteHint">
+              <button type="button" aria-pressed="false">1</button>
+              <button type="button" aria-pressed="false">2</button>
+              <button type="button" aria-pressed="false">3</button>
+              <button type="button" aria-pressed="false">4</button>
+            </div>
+            <label for="noteReason" data-text="noteAsk"></label>
+            <textarea id="noteReason" rows="3" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="noteHint"></textarea>
+            <div class="noteActions">
+              <button type="button" id="notePreview" data-text="notePreview" disabled></button>
+              <button type="button" id="noteDiscard" data-text="noteDiscard" disabled></button>
+            </div>
+            <div id="noteReview" hidden>
+              <strong class="tag" data-text="noteReview"></strong>
+              <pre id="noteDraft" tabindex="-1"></pre>
+              <p class="fine" data-text="notePrivacy"></p>
+              <div class="noteActions">
+                <button type="button" id="noteCopy" data-text="noteCopy"></button>
+                <a href="https://github.com/shizhen-yi/batch-proof/issues/new" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                <a href="https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a>
+              </div>
+              <p id="noteNotice" role="status"></p>
+            </div>
+          </details>
         </div>
       </div>
       <div id="lesson" hidden>
@@ -627,7 +670,18 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     hideOutput: ['See errors only', '只看示例错误文件'],
     beforeOutput: ['Three requests are absent from Errors. How many will still be missing when you add Output?', '三条请求没出现在错误文件里。加上结果文件后，还有几条找不到回执？'],
     afterOutput: ['Output arrived in reverse order. Request 2 failed. Only 4 has no receipt here. Check job status before any retry.', '结果顺序颠倒了。第 2 条失败，只有第 4 条仍缺回执。重试前请另查任务状态。'],
-    trial: ['Which line would you check next? Share a fictional example ↗', '你会先查哪一行？用虚构例子告诉我 ↗'],
+    trial: ['Which request would you check next?', '你会先查哪条请求？'],
+    noteHint: ['Pick a sample line or write a note. Only use fictional details. Leave out IDs, keys and real data.', '选一个示例行号，或写下你的观察。只用虚构例子，别填真实数据、编号或密钥。'],
+    noteAsk: ['Why that line? What was unclear?', '为什么选这行？哪里没看懂？'],
+    notePreview: ['Preview note', '预览草稿'],
+    noteDiscard: ['Clear', '清空'],
+    noteReview: ['Local draft', '本地草稿'],
+    notePrivacy: ['Check for private details. To share publicly, copy and paste after signing in. Neither link sends your note.', '请先检查有无隐私。想公开分享时，复制后登录任一平台再粘贴。点击链接不会带上草稿。'],
+    noteCopy: ['Copy note', '复制草稿'],
+    noteCopied: ['Copied. Nothing posted.', '已复制，尚未发布。'],
+    noteManual: ['Select the draft above and copy it manually.', '请选中上面的草稿，手动复制。'],
+    noteTitle: ['Batch Proof · Four sample requests', 'Batch Proof · 四条示例请求'],
+    noteLine: ['I would check request ', '我会先查第 '],
     onlyTag: ['Errors only', '仅错误回执'],
     noOutput: ['Not selected', '未选择'],
     coverage: ['No output file selected. A missing receipt may be in a separate output file.', '未选结果文件。没有错误回执的请求，可能在结果文件里有记录。'],
@@ -695,6 +749,67 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   const count = n => n.toLocaleString(zh ? 'zh-CN' : 'en-US');
   const at = row => row.source && fields.includes(row.source)
     ? t(row.source) + (row.line ? ' · ' + count(row.line) : '') : '';
+  // A sample note can only contain a reader's line choice and typed observation.
+  // Keep both out of URLs, the receipt index and persistent browser storage.
+  const lineChoices = [...id('noteLines').querySelectorAll('button')];
+  const reason = id('noteReason');
+  let chosenLine = 0, noteRevision = 0;
+  function refreshNote() {
+    noteRevision++;
+    id('noteReview').hidden = true;
+    put('noteDraft', '');
+    put('noteNotice', '');
+    lineChoices.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i + 1 === chosenLine));
+    });
+    id('notePreview').disabled = !chosenLine && !reason.value.trim();
+    id('noteDiscard').disabled = !chosenLine && !reason.value;
+  }
+  function discardNote() {
+    reason.value = '';
+    chosenLine = 0;
+    refreshNote();
+  }
+  lineChoices.forEach((button, i) => {
+    button.onclick = () => {
+      chosenLine = chosenLine === i + 1 ? 0 : i + 1;
+      refreshNote();
+    };
+  });
+  reason.oninput = refreshNote;
+  id('noteDiscard').onclick = () => {
+    discardNote();
+    reason.focus();
+  };
+  id('notePreview').onclick = () => {
+    if (id('sampleAction').hidden || (!chosenLine && !reason.value.trim())) return;
+    refreshNote();
+    const line = chosenLine ? t('noteLine') + chosenLine + (zh ? ' 条请求。' : '.') : '';
+    put('noteDraft', [t('noteTitle'), line, reason.value.trim()].filter(Boolean).join('\n'));
+    id('noteReview').hidden = false;
+    id('noteDraft').focus({preventScroll:true});
+    id('noteReview').scrollIntoView({block:'nearest'});
+  };
+  id('noteCopy').onclick = async () => {
+    const text = id('noteDraft').textContent;
+    if (id('noteReview').hidden || !text) return;
+    const turn = ++noteRevision;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (turn === noteRevision) put('noteNotice', t('noteCopied'));
+    } catch {
+      if (turn !== noteRevision) return;
+      const selection = window.getSelection();
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(id('noteDraft'));
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      put('noteNotice', t('noteManual'));
+    }
+  };
+
   function render() {
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
     id('lang').lang = zh ? 'en' : 'zh-CN';
@@ -772,8 +887,6 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       if (trial) {
         put('samplePrompt', t(report.errors_only ? 'beforeOutput' : 'afterOutput'));
         put('toggleOutput', t(report.errors_only ? 'addOutput' : 'hideOutput'));
-        put('trialLink', t('trial'));
-        id('trialLink').href = 'https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07&task=receipts&lang=' + (zh ? 'zh' : 'en');
       }
     }
     put('source', t(example ? example + 'Tag' : only ? 'onlyTag' : selected ? 'yours' : 'sample'));
@@ -818,8 +931,12 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     }
     if (report.issues_omitted) put('omitted', count(report.issues_omitted) + ' ' + t('more'));
   }
-  function clear(clearFiles) {
+  function clear(clearFiles, keepSampleNote = false) {
     revision++;
+    if (!keepSampleNote) {
+      discardNote();
+      id('rowNote').open = false;
+    }
     if (clearFiles) fields.forEach(name => { id(name).value = ''; });
     current = null;
     example = '';
@@ -843,7 +960,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     return false;
   }
 
-  id('lang').onclick = () => { zh = !zh; render(); };
+  id('lang').onclick = () => { zh = !zh; refreshNote(); render(); };
   id('reset').onclick = () => clear(true);
   for (const name of fields) id(name).onchange = () => clear(false);
   for (const key of Object.keys(examples)) {
@@ -857,7 +974,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   }
   // Use the real checker on the same bytes on both sides of the example.
   function showCoverage(includeOutput) {
-    clear(true);
+    clear(true, ['gap', 'both', 'partial'].includes(example));
     example = includeOutput ? 'both' : 'gap';
     const files = {};
     for (const name of fields) {

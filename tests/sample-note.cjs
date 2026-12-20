@@ -1,0 +1,151 @@
+'use strict';
+// Same optional Playwright setup as tests/messages.cjs. No system clipboard writes.
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+
+async function checkNote(browser, source, { zh = false, width = 390, space = false, capture } = {}) {
+  const url = new URL(source);
+  if (!space) url.searchParams.set('case', 'errors');
+  if (zh) url.searchParams.set('lang', 'zh');
+  const online = url.protocol === 'https:';
+  const ctx = await browser.newContext({ offline: !online, viewport: { width, height: 844 } });
+  const requests = [], faults = [];
+  await ctx.route('**/*', route => {
+    const req = route.request();
+    if ((req.url() === url.href && req.method() === 'GET') || req.url().startsWith('data:')) return route.continue();
+    requests.push(req.url());
+    return route.abort();
+  });
+  await ctx.addInitScript(() => {
+    window.notes = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText(text) {
+        if (window.copyBlocked) throw Error('copy unavailable');
+        window.notes.push(text);
+        if (window.copyPending) return new Promise(resolve => { window.completeCopy = resolve; });
+        return Promise.resolve();
+      } }
+    });
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(online ? 20000 : 4800);
+  page.on('pageerror', e => faults.push(e.message));
+  const el = name => page.locator('#' + name);
+  const click = name => el(name).click();
+  const text = name => el(name).textContent();
+  const fit = async () => {
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 &&
+      [...document.querySelectorAll('#rowNote button, #rowNote textarea, #noteDraft')].every(
+        node => !node.clientWidth || node.scrollWidth <= node.clientWidth + 2)));
+  };
+  const lines = page.locator('#noteLines button');
+  const line = n => lines.nth(n - 1);
+  try {
+    await page.goto(url.href);
+    assert(await el('trialLink').isVisible());
+    await el('trialLink').press('Enter');
+    assert(await el('noteReason').isVisible());
+    assert.equal(await lines.count(), 4);
+    assert.equal(await page.locator('#noteLines [aria-pressed="true"]').count(), 0);
+    assert(await el('notePreview').isDisabled());
+    await el('noteReason').fill('   ');
+    assert(await el('notePreview').isDisabled());
+    await line(2).press('Space');
+    await line(3).click();
+    assert.equal(await line(2).getAttribute('aria-pressed'), 'false');
+    await line(3).click();
+    assert(await el('notePreview').isDisabled());
+    await line(4).click();
+    const observation = zh ? '第 4 条还要看任务状态吗？' : 'Should I check the job status for row 4?';
+    await el('noteReason').fill(observation);
+    await click('toggleOutput');
+    assert.equal(await el('noteReason').inputValue(), observation);
+    assert.equal(await line(4).getAttribute('aria-pressed'), 'true');
+    await click('notePreview');
+    assert(await el('noteReview').isVisible());
+    await fit();
+    const draft = await text('noteDraft');
+    assert.equal(draft, (zh
+      ? 'Batch Proof · 四条示例请求\n我会先查第 4 条请求。\n'
+      : 'Batch Proof · Four sample requests\nI would check request 4.\n') + observation);
+    if (capture) await capture(page);
+    assert.deepEqual(await page.evaluate(() => window.notes), []);
+    assert.deepEqual((await page.locator('#noteReview a').evaluateAll(links =>
+      links.map(a => [a.href, a.target, a.rel]))), [
+      ['https://github.com/shizhen-yi/batch-proof/issues/new', '_blank', 'noopener noreferrer'],
+      ['https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1', '_blank', 'noopener noreferrer']
+    ]);
+    await click('noteCopy');
+    assert.deepEqual(await page.evaluate(() => window.notes), [draft]);
+    await click('lang');
+    assert(await el('noteReview').isHidden());
+    assert.equal(await text('noteDraft'), '');
+    assert.equal(await el('noteReason').inputValue(), observation);
+    await click('notePreview');
+    assert((await text('noteDraft')).includes(zh ? 'request 4' : '第 4 条'));
+    await page.evaluate(() => { window.copyBlocked = true; });
+    await click('noteCopy');
+    assert((await text('noteNotice')).includes(zh ? 'manually' : '手动'));
+    await click('noteDiscard');
+    assert.equal(await el('noteReason').inputValue(), '');
+    assert.equal(await text('noteNotice'), '');
+    assert(await el('notePreview').isDisabled());
+    await el('noteReason').fill('<em>fiction</em> ' + 'a'.repeat(260));
+    await click('notePreview');
+    assert.equal(await page.locator('#noteDraft em').count(), 0);
+    assert((await text('noteDraft')).includes('<em>fiction</em>'));
+    await fit();
+    await page.evaluate(() => { window.copyBlocked = false; window.copyPending = true; });
+    await click('noteCopy');
+    await el('noteReason').fill('changed');
+    await page.evaluate(() => window.completeCopy());
+    assert.equal(await text('noteNotice'), '');
+    assert.equal(await text('noteDraft'), '');
+    await click('conflict');
+    assert(await el('rowNote').isHidden());
+    assert.equal(await el('noteReason').inputValue(), '');
+    await click('partial');
+    assert.equal(await el('rowNote').evaluate(n => n.open), false);
+    if (!space) {
+      await click('trialLink');
+      await line(1).click();
+      await el('noteReason').fill('private draft');
+      await click('notePreview');
+      await el('requests').setInputFiles({
+        name: 'local-only.jsonl', mimeType: 'application/x-ndjson',
+        buffer: Buffer.from('{"custom_id":"example-id","body":{"input":"local"}}\n')
+      });
+      assert(await el('rowNote').isHidden());
+      assert.equal(await el('noteReason').inputValue(), '');
+      assert.equal(await text('noteDraft'), '');
+      await click('partial');
+      await click('trialLink');
+      assert(await el('notePreview').isDisabled());
+      assert.equal(await page.locator('#noteLines [aria-pressed="true"]').count(), 0);
+    }
+    assert.equal(ctx.pages().length, 1);
+    assert.deepEqual(faults, []);
+    assert.deepEqual(requests, []);
+  } finally {
+    await ctx.close();
+  }
+}
+
+module.exports = checkNote;
+if (require.main === module) {
+  const pw = require('playwright-core');
+  const source = pathToFileURL(path.join(__dirname, '..', 'receipts.html')).href;
+  (async () => {
+    for (const kind of ['chromium', 'webkit', 'firefox']) {
+      const b = await pw[kind].launch({ executablePath: process.env['PW_' + kind.toUpperCase()] });
+      try {
+        for (const width of [320, 1280]) for (const zh of [false, true]) {
+          await checkNote(b, source, { width, zh });
+          console.log('PASS', kind, width, zh ? 'zh' : 'en');
+        }
+      } finally { await b.close(); }
+    }
+  })().catch(e => { console.error(e); process.exitCode = 1; });
+}
