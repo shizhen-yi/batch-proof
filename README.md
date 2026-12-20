@@ -10,7 +10,7 @@ Match OpenAI Batch API results and errors to the original JSONL requests by `cus
 
 Only request 2 appears in the error file. Open **Which request would you check next?** and pick a row. Select **Add sample output** and pick again. Did your choice change? [Share a row number and why](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1) on Hugging Face. Replies are public. Stick to the sample.
 
-**Running an evaluation?** [The wrong language file still scored 73/285](docs/global-mmlu.md). All 285 IDs matched when we used the same simulated answers on the English and French Global-MMLU development sets. No model ran.
+**Wrong file, same score.** One simulated answer file scored 73/285 on both the English and French Global-MMLU dev sets. [Try the swap in your browser](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu). Pick **Always B**, then **Use separate IDs for each job**. [Reproduce with the original IDs](docs/global-mmlu.md).
 
 ## Your files
 

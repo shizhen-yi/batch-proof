@@ -12,6 +12,8 @@ I tried that swap with the English and French development splits of [Cohere Labs
 | French questions + the very same English file | 285 | 73 |
 | Separate run IDs, then swap files | 0 | Export blocked |
 
+[Try the swap in your browser](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu). Pick **Always B** and compare both scores. Then select **Use separate IDs for each job**. Which pairing still works? The demo uses real answer counts, stand-in IDs and 285 simulated receipts. The script below checks the original files.
+
 ## Why even the score agreed
 
 Each split has 285 unique `sample_id` values. The two sets are identical. At every shared ID the question text differs, yet the reference answer letter agrees. Sharing identifiers is useful for comparing translations. The mistake here was treating a question ID as proof of which job ran.
@@ -53,6 +55,8 @@ The script uses local request fragments and simulated receipts in a temporary di
 ## 中文
 
 把英语批次的结果拿去给法语题评分，285 条全能对上，得分也完全一样。为什么？
+
+[在线试试](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu&lang=zh)。先选「全部选 B」，比较两边的分数。再勾选「每批请求单独编号」，哪一批还能对上？网页使用真实的答案汇总计数、替代编号和 285 条模拟回执。上面的脚本可以直接核对原始文件。
 
 [Global-MMLU](https://huggingface.co/datasets/CohereLabs/Global-MMLU) 英法开发集里的 285 个题号一一对应。对照同一题号，285 道题的题干文字都不同，标准答案字母却全部相同。共享题号方便跨语言对照，但一个题号可以出现在多次任务中。
 

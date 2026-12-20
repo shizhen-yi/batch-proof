@@ -10,7 +10,7 @@ OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` �
 
 错误文件里只有第 2 条。展开「你会先查哪条请求？」选一个行号，点「加上示例结果文件」后再选一次。你的选择变了吗？[在 Hugging Face 留下行号和理由](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1)。回复公开可见，请只谈示例。
 
-**在做模型评测？** [拿错语言的文件，为什么还是答对 73/285？](docs/global-mmlu.md#中文) 我们把同一份模拟答案分别用于 Global-MMLU 英法开发集，两次都匹配了 285 个题号，分数也相同。实验没有调用模型。
+**拿错文件，分数怎么没变？** 用同一份模拟答案核对 Global-MMLU 英法开发集，285 道题里，两边都答对了 73 道。[在线试试](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu&lang=zh)，先选「全部选 B」，再勾选「每批请求单独编号」。[用原题号复现](docs/global-mmlu.md#中文)。
 
 ## 核对自己的文件
 
