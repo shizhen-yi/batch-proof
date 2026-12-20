@@ -115,6 +115,9 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
 #sampleAction button{margin-top:10px}
 #sampleAction a{display:block;color:var(--dark);text-underline-offset:3px;margin-top:12px;font-size:15px}
 #rowNote{margin:10px 0 0;border:0;border-top:1px dashed var(--rule)}
+#rowNote[open] + #sampleThread{display:none}
+#sampleThread a{display:flex;align-items:center;min-height:44px;margin:0}
+#sampleThread a:focus-visible{outline:3px solid #066da6;outline-offset:3px}
 #rowNote summary{color:var(--dark);font-size:15px;line-height:1.5}
 #rowNote p{margin:0 0 8px}
 #noteStage{font-size:15px;font-weight:600}
@@ -221,6 +224,10 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
               <p id="noteNotice" role="status"></p>
             </div>
           </details>
+          <div id="sampleThread" hidden>
+            <a href="https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1" target="_blank" rel="noopener noreferrer" data-text="discussSample" aria-describedby="threadHint"></a>
+            <p id="threadHint" class="fine" data-text="publicReply"></p>
+          </div>
         </div>
       </div>
       <div id="lesson" hidden>
@@ -675,6 +682,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     hideOutput: ['See errors only', '只看示例错误文件'],
     beforeOutput: ['Three requests are absent from Errors. How many will still be missing when you add Output?', '三条请求没出现在错误文件里。加上结果文件后，还有几条找不到回执？'],
     afterOutput: ['Output arrived in reverse order. Request 2 failed. Only 4 has no receipt here. Check job status before any retry.', '结果顺序颠倒了。第 2 条失败，只有第 4 条仍缺回执。重试前请另查任务状态。'],
+    discussSample: ['Discuss on Hugging Face ↗', '在 Hugging Face 讨论这四条请求 ↗'],
+    publicReply: ['Sign in to reply publicly. Use fictional data only.', '登录后可公开回复。请只用示例数据。'],
     trial: ['Which request would you check next?', '你会先查哪条请求？'],
     noteHint: ['Pick a sample line or write a note. Only use fictional details. Leave out IDs, keys and real data.', '选一个示例行号，或写下你的观察。只用虚构例子，别填真实数据、编号或密钥。'],
     noteAsk: ['What stood out or changed? (optional)', '哪里有疑问，或改变了判断？（选填）'],
@@ -888,6 +897,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     id('linePreview').hidden = !ready || lesson;
     id('receiptRows').replaceChildren();
     id('sampleAction').hidden = !ready || !trial;
+    id('sampleThread').hidden = !ready || !trial || report.errors_only;
     if (ready && !lesson) {
       id('limitRows').hidden = current.index.length <= 4;
       for (const row of current.index.slice(0, 4)) {
@@ -1001,7 +1011,12 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       files[name] = new TextEncoder().encode(examples.partial[name]);
     }
     finish(BatchReceipts.reconcile(files));
-    if (id('toggleOutput').getBoundingClientRect().bottom > innerHeight) {
+    // Keep the table and sample actions together when the entire result fits.
+    const table = id('linePreview').getBoundingClientRect();
+    const top = id('result').getBoundingClientRect().top;
+    if (includeOutput && !id('rowNote').open && table.bottom > innerHeight && table.bottom - top <= innerHeight) {
+      id('linePreview').scrollIntoView({block:'nearest'});
+    } else if (id('toggleOutput').getBoundingClientRect().bottom > innerHeight) {
       id('result').scrollIntoView({block:'start'});
     }
   }

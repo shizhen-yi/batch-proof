@@ -45,6 +45,21 @@ async function checkNote(browser, source, { zh = false, width = 390, space = fal
   try {
     await page.goto(url.href);
     assert(await el('trialLink').isVisible());
+    const thread = page.locator('#sampleThread a');
+    assert(await thread.isHidden());
+    await click('toggleOutput');
+    assert(await thread.isVisible());
+    assert.equal(await thread.getAttribute('href'), 'https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1');
+    assert.equal(await thread.getAttribute('target'), '_blank');
+    assert.equal(await thread.getAttribute('rel'), 'noopener noreferrer');
+    assert((await text('threadHint')).includes(zh ? '公开' : 'publicly'));
+    assert((await text('threadHint')).includes(zh ? '示例' : 'fictional'));
+    await el('trialLink').press('Enter');
+    assert(await thread.isHidden());
+    await el('trialLink').press('Enter');
+    assert(await thread.isVisible());
+    await click('toggleOutput');
+    assert(await thread.isHidden());
     await el('trialLink').press('Enter');
     assert(await el('noteReason').isVisible());
     assert.equal(await lines.count(), 4);
@@ -83,6 +98,7 @@ async function checkNote(browser, source, { zh = false, width = 390, space = fal
     assert.equal(await line(4).getAttribute('aria-pressed'), 'true');
     await click('notePreview');
     assert(await el('noteReview').isVisible());
+    assert(await thread.isHidden());
     await fit();
     const draft = await text('noteDraft');
     assert.equal(draft, [header, before, after, observation].join('\n'));
@@ -145,6 +161,7 @@ async function checkNote(browser, source, { zh = false, width = 390, space = fal
         buffer: Buffer.from('{"custom_id":"example-id","body":{"input":"local"}}\n')
       });
       assert(await el('rowNote').isHidden());
+      assert(await thread.isHidden());
       assert.equal(await el('noteReason').inputValue(), '');
       assert.equal(await text('noteDraft'), '');
       await click('partial');
