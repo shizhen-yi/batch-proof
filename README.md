@@ -16,6 +16,8 @@ The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines
 
 Two jobs that reuse IDs can look aligned even when you open the wrong results. Before a new submission, [prepare a fresh request file](docs/receipts.md#before-you-submit-a-new-job) with run-specific IDs. Keep it private. It contains the prompts. Leave submitted jobs unchanged.
 
+[All 50,000 IDs matched. Why did the score drop to 90%?](docs/run-mixup.md) Reproduce a wrong-file join offline with Python. The four synthetic cases include one that still slips through with fresh IDs.
+
 ## Three requests, three receipts. Which one is missing?
 
 Your requests were `a, b, c`. The output contains `c, a`. The error file also contains `a`. If you keep the last result for each ID, you lose a conflict. If you count lines, you miss the gap.

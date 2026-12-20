@@ -51,6 +51,21 @@ class PrepareRunTests(unittest.TestCase):
     def prepare(self, source: Path, target: Path):
         return run_cli(str(source), "--prepare", str(target), cwd=self.root)
 
+    def test_run_mixup_uses_fictional_rows_and_checks_its_own_exports(self):
+        script = APP / "examples" / "receipts" / "run_mixup.py"
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", str(script), "--rows", "27"],
+            cwd=self.root, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "Reused IDs + old output: 27 matched, 2 wrong answers",
+            "Fresh IDs + old output: conflict, no export",
+            "Fresh IDs + new output: 27 matched, 0 wrong answers",
+            "New IDs on old answers: 27 matched, 2 wrong answers",
+        ])
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_prepare_rejects_a_result_in_a_later_row(self):
         for status in ("succeeded", "errored", "canceled", "expired"):
             with self.subTest(status=status):
