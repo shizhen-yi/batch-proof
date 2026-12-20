@@ -2,11 +2,13 @@
 
 [Check batch receipts](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html) · [Try a source-row check](https://shizhen-yi.github.io/shizhen-yi/batch-proof/) · [Offline editions](https://github.com/shizhen-yi/batch-proof/releases/latest) · [中文](README.zh-CN.md)
 
+**Four requests. One error. How many receipts are missing?** [Try the error file first](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors). Select **Add sample output** and watch two requests find their receipts out of order. Request 4 still needs a job status check. No account or API key needed.
+
+For your own job, download `Batch-Receipts.html` from [Releases](https://github.com/shizhen-yi/batch-proof/releases/latest) and use the files referenced by `input_file_id`, `output_file_id` and `error_file_id` from the same batch. It previews the first four request lines and their matching receipt locations. The saved JSONL index excludes IDs and content.
+
 **Every ID matches. Why is a refund showing up as an invoice?** [Try the two-row example](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). The request lines were flipped after `--prepare`. Choose **Use the original example file**. The refund receipt still comes first, but the index now points to the right invoice. No upload or API key needed.
 
-Select **Try 4 requests**. Request 2 failed. Request 4 has no receipt. Save the line index to see where each result went. To check your own batch, open [receipts.html](receipts.html) locally and pick the requests, output and optional error file. No API key, uploads or retries.
-
-**Only have the error file?** Pick Requests and Errors, leave Output blank, then choose **Check errors only**. The [four-request example](examples/receipts/TRY.md#when-you-only-have-the-error-file) shows why three missing receipts can shrink to one when you add Output.
+If you only have the error file, choose Requests and Errors, leave Output blank, then select **Check errors only**. [Inspect the example files](examples/receipts/TRY.md#when-you-only-have-the-error-file).
 
 The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. The index leaves out IDs and content. Conflicts block export. Check answer quality separately. Use the Python script below for larger batches.
 

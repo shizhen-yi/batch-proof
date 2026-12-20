@@ -102,6 +102,29 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   li span{display:block;margin-top:4px}
 }
 @media(forced-colors:active){#gate,button,label{border:1px solid ButtonText}}
+#linePreview{margin:15px 0}
+#linePreview table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+#receiptRows td,#linePreview th{padding:6px 5px;text-align:left;overflow-wrap:anywhere}
+#linePreview th{border-bottom:1px solid var(--ink);font-weight:600}
+#receiptRows tr{border-bottom:1px solid var(--rule)}
+#receiptRows tr[data-status="received"] td:last-child{color:var(--dark);font-weight:650}
+#receiptRows tr[data-status="missing"] td:last-child{color:#834609}
+#receiptRows tr:not([data-status="missing"]):not([data-status="received"]) td:last-child{color:var(--red)}
+#receiptRows td:first-child{font:600 14px var(--mono)}
+#sampleAction{margin-top:12px}
+#sampleAction button{margin-top:10px}
+#sampleAction a{display:block;color:var(--dark);text-underline-offset:3px;margin-top:12px;font-size:15px}
+#fileMap{font:13px/1.6 var(--mono);white-space:pre-line}
+@media(max-width:480px){#linePreview table{font-size:13px}#linePreview th:first-child{width:26%}}
+.walk .opening{padding:16px 0}
+.walk h1{font-size:clamp(32px,4vw,46px);margin:6px 0}
+.walk .samples{margin-top:10px}
+.walk .bench{padding:18px 0}
+.walk #result{padding:16px 20px}
+.walk .docket{padding-bottom:9px;margin-bottom:12px}
+.walk #explain{margin:9px 0}
+.walk #linePreview{margin-top:8px}
+@media(max-width:820px){.walk #result{grid-row:1}.walk #result h2{font-size:26px}}
 </style>
 </head>
 <body>
@@ -133,12 +156,25 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       </div>
       <p id="coverage" class="fine" role="status" hidden data-text="coverage"></p>
       <div class="actions"><button id="run" data-text="run" class="primary" aria-describedby="coverage"></button><button id="reset" data-text="reset"></button></div>
+      <p id="fileMap" class="fine" data-text="fileMap"></p>
       <p class="fine" id="fileLimit" data-text="limit"></p>
     </section>
     <section id="result" data-state="idle" aria-labelledby="summaryTitle">
       <div class="docket"><span id="source" class="tag"></span><span id="gate"></span></div>
       <h2 tabindex="-1" id="summaryTitle"></h2>
       <p role="status" id="explain"></p>
+      <div id="linePreview" hidden>
+        <table>
+          <thead><tr><th scope="col" data-text="requestLine"></th><th scope="col" data-text="fileLine"></th><th scope="col" data-text="statusHeading"></th></tr></thead>
+          <tbody id="receiptRows"></tbody>
+        </table>
+        <p id="limitRows" class="fine" hidden data-text="firstRows"></p>
+        <div id="sampleAction" hidden>
+          <p id="samplePrompt"></p>
+          <button type="button" class="primary" id="toggleOutput"></button>
+          <a id="trialLink" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+      </div>
       <div id="lesson" hidden>
         <b data-text="lessonTitle"></b>
         <div class="pair"><span>01</span><span id="item1"></span><span>02</span><span id="item2"></span></div>
@@ -581,6 +617,17 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     sourceTitle: ['Your batch', '选择文件'],
     sameJob: ['Check the job ID. Choose Requests and either Output or Errors. Include both receipt files if available.', '请核对任务 ID，选择同一批次的请求文件和至少一份回执。结果和错误文件都有时，请一并选上。'],
     onlyAction: ['Check errors only', '只核对错误回执'],
+    fileMap: ['01  input_file_id → submitted requests\n02  output_file_id → output, if available\n03  error_file_id → errors, if available', '01  input_file_id → 提交的原请求\n02  output_file_id → 结果文件（如有）\n03  error_file_id → 错误文件（如有）'],
+    requestLine: ['Request', '请求行'], fileLine: ['File · line', '文件 · 行'], statusHeading: ['Status', '状态'],
+    received: ['Received', '已收到'], unseen: ['Not in Errors', '错误文件未列出'],
+    firstRows: ['First four requests. Save the index for the rest.', '先列前四条请求。其余行见导出的索引。'],
+    gapTag: ['Example / errors only', '示例 / 只有错误文件'],
+    bothTag: ['Example / both files', '示例 / 两份回执'],
+    addOutput: ['Add sample output →', '加上示例结果文件 →'],
+    hideOutput: ['See errors only', '只看示例错误文件'],
+    beforeOutput: ['Three requests are absent from Errors. How many will still be missing when you add Output?', '三条请求没出现在错误文件里。加上结果文件后，还有几条找不到回执？'],
+    afterOutput: ['Output arrived in reverse order. Request 2 failed. Only 4 has no receipt here. Check job status before any retry.', '结果顺序颠倒了。第 2 条失败，只有第 4 条仍缺回执。重试前请另查任务状态。'],
+    trial: ['Which line would you check next? Share a fictional example ↗', '你会先查哪一行？用虚构例子告诉我 ↗'],
     onlyTag: ['Errors only', '仅错误回执'],
     noOutput: ['Not selected', '未选择'],
     coverage: ['No output file selected. A missing receipt may be in a separate output file.', '未选结果文件。没有错误回执的请求，可能在结果文件里有记录。'],
@@ -703,6 +750,32 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     id('counts').replaceChildren();
     id('issues').replaceChildren();
     put('omitted', '');
+    const trial = example === 'gap' || example === 'both' || example === 'partial';
+    document.body.classList.toggle('walk', trial);
+    id('linePreview').hidden = !ready || lesson;
+    id('receiptRows').replaceChildren();
+    id('sampleAction').hidden = !ready || !trial;
+    if (ready && !lesson) {
+      id('limitRows').hidden = current.index.length <= 4;
+      for (const row of current.index.slice(0, 4)) {
+        const tr = document.createElement('tr');
+        tr.dataset.status = row.status;
+        const ref = row.receipt_source ? t(row.receipt_source) + ' · ' + count(row.receipt_line) : '—';
+        const status = report.errors_only && row.status === 'missing' ? 'unseen' : row.status;
+        for (const value of [count(row.request_line), ref, t(status)]) {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.append(td);
+        }
+        id('receiptRows').append(tr);
+      }
+      if (trial) {
+        put('samplePrompt', t(report.errors_only ? 'beforeOutput' : 'afterOutput'));
+        put('toggleOutput', t(report.errors_only ? 'addOutput' : 'hideOutput'));
+        put('trialLink', t('trial'));
+        id('trialLink').href = 'https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07&task=receipts&lang=' + (zh ? 'zh' : 'en');
+      }
+    }
     put('source', t(example ? example + 'Tag' : only ? 'onlyTag' : selected ? 'yours' : 'sample'));
     put('gate', t(ready ? 'gate' : state === 'idle' ? 'wait' : 'block'));
     if (!report) {
@@ -782,6 +855,23 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       finish(BatchReceipts.reconcile(files));
     };
   }
+  // Use the real checker on the same bytes on both sides of the example.
+  function showCoverage(includeOutput) {
+    clear(true);
+    example = includeOutput ? 'both' : 'gap';
+    const files = {};
+    for (const name of fields) {
+      if (name === 'output' && !includeOutput) continue;
+      files[name] = new TextEncoder().encode(examples.partial[name]);
+    }
+    finish(BatchReceipts.reconcile(files));
+    if (id('toggleOutput').getBoundingClientRect().bottom > innerHeight) {
+      id('result').scrollIntoView({block:'start'});
+    }
+  }
+  id('toggleOutput').onclick = () => {
+    if (['gap', 'both', 'partial'].includes(example)) showCoverage(example === 'gap');
+  };
   function tryPrepared(moved) {
     clear(true);
     example = moved ? 'swapped' : 'restored';
@@ -826,13 +916,14 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     const href = URL.createObjectURL(new Blob(rows, {type:'application/x-ndjson'}));
     const link = document.createElement('a');
     link.href = href;
-    link.download = (example ? 'example-' : current.report.errors_only ? 'errors-only-' : '') + 'receipt-index.jsonl';
+    link.download = (example === 'gap' ? 'example-errors-only-' : example ? 'example-' : current.report.errors_only ? 'errors-only-' : '') + 'receipt-index.jsonl';
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(href), 30000);
   };
   if (new URLSearchParams(location.search).get('case') === 'prepared') tryPrepared(true);
+  else if (new URLSearchParams(location.search).get('case') === 'errors') showCoverage(false);
   else clear(true);
 })();
 </script>

@@ -2,11 +2,13 @@
 
 [核对 JSONL 回执](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?lang=zh) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh) · [离线版](https://github.com/shizhen-yi/batch-proof/releases/latest) · [English](README.md)
 
+**4 条请求，1 条报错，到底缺几条回执？** [先只看错误文件](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=errors&lang=zh)，点「加上示例结果文件」。两条乱序结果各自找到了请求，只有第 4 条仍缺回执，要另查任务状态。不用注册或填写密钥。
+
+要核对自己的文件，从[发布页](https://github.com/shizhen-yi/batch-proof/releases/latest)下载并打开 `Batch-Receipts.html`，选同一批次的 `input_file_id`、`output_file_id`、`error_file_id` 对应的原请求、结果和错误文件。先看前四条请求的回执行号。完整索引不含编号或正文。
+
 **编号都对，为什么把退款认成了发票？** [试试这两条请求](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。生成编号后，两行请求被调换了。点“换回示例原文件”，退款回执仍然先到，行号表却能正确指回发票。无需上传文件或填写密钥。
 
-点“试一批 4 条请求”。请求 2 有失败回执，请求 4 没有回执。下载行号表，就能在原文件中找到对应行。要核对自己的批次，可直接在本地打开 [receipts.html](receipts.html)，选择请求、结果和可选的错误文件。无需密钥，不上传文件，不重发任务。
-
-**只有错误文件，怎么查？** 选好请求和错误文件，结果文件留空，点“只核对错误回执”。[用四条请求试试看](examples/receipts/TRY.md#中文)，补上结果文件后，缺少回执的请求从三条变成一条。
+只有错误文件时，选好请求和错误文件，结果文件留空，点“只核对错误回执”。[查看示例文件](examples/receipts/TRY.md#中文)。
 
 浏览器版支持 OpenAI Batch 格式的 UTF-8 JSONL，合计最多 8 MiB，每份最多 2 万行，嵌套不超过 96 层。行号表不含编号或正文，遇到冲突就停止导出。回执匹配后仍需检查答案。大批次使用下方的 Python 脚本。
 
