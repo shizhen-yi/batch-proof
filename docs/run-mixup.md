@@ -13,6 +13,8 @@ Yesterday's answer to `item-10` is still 20. A join on `custom_id` puts it neatl
 
 This is a **synthetic file mix-up**. A Python function doubles each number perfectly. No model runs. Every tenth question changes between two 50,000-row inputs, so the wrong output file costs exactly ten percentage points. The 90% comes from the fixture design.
 
+What if the score never moves? [Try the English and French Global-MMLU splits with one simulated output file.](global-mmlu.md)
+
 ### Four runs through the same checker
 
 The [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch/) explains why you need to match outputs by ID when they arrive out of order. This experiment reverses every output file. Batch Proof restores request order with `--ordered`. A separate arithmetic check grades the resulting file against today's input.
@@ -47,6 +49,8 @@ The script uses only the standard library. It creates a temporary directory, cal
 [Share an observation](https://github.com/shizhen-yi/batch-proof/issues/new?title=Run%20mix-up%20experiment&body=I%20ran%20the%20fictional%20example%20with%20__%20rows.%20The%20case%20I%20checked%20was%20__.%20I%20expected%20__.%20I%20saw%20__.) Which of the four cases would your evaluation pipeline catch before grading? Use fictional examples only. Leave out real prompts, filenames, IDs and credentials.
 
 ## 中文
+
+换错文件，得分也可能完全不变。[用 Global-MMLU 英法开发集和模拟回执复现](global-mmlu.md#中文)。
 
 第 10 题昨天问“10 的两倍是多少”，今天换成了“11 的两倍是多少”。两次都叫 `item-10`。如果拿昨天的结果核对今天的题目，20 会被放到本应是 22 的位置。
 
