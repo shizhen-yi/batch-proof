@@ -29,6 +29,16 @@ def reject_constant(_value):
     raise ValueError()
 
 
+def looks_like_receipt(row):
+    # A result envelope can share every custom_id with an unrelated job.
+    # Only inspect the outer record. A prompt or metadata may say "result".
+    result = row.get("result")
+    return "response" in row or "error" in row or (
+        isinstance(result, dict)
+        and result.get("type") in ("succeeded", "errored", "canceled", "expired")
+    )
+
+
 def records(path, source):
     """Parse strictly. Retain original bytes for lossless optional exports."""
     try:
@@ -48,6 +58,8 @@ def records(path, source):
                     key.encode("utf-8")
                 except UnicodeError:
                     raise Invalid("invalid_id", source, line) from None
+                if source == "requests" and looks_like_receipt(row):
+                    raise Invalid("receipt_in_requests", source, line)
                 yield key, line, row, raw
     except OSError:
         raise Invalid("read_failed", source) from None
@@ -134,8 +146,6 @@ def prepare(requests, destination):
     seen = set()
     rows = []
     for key, line, row, raw in records(requests, "requests"):
-        if "response" in row or "error" in row:
-            raise Invalid("receipt_in_requests", "requests", line)
         if _PREPARED_ID.fullmatch(key):
             raise Invalid("already_prepared", "requests", line)
         if key in seen:
@@ -200,10 +210,6 @@ def reconcile(args):
             notes.append(entry)
 
     for key, line, row, raw in records(args.requests, "requests"):
-        # Output and error files also have custom_id. Reusing one as the
-        # request manifest could otherwise make a partial batch look complete.
-        if "response" in row or "error" in row:
-            raise Invalid("receipt_in_requests", "requests", line)
         if key in requests:
             note("duplicate_request", "requests", line, ("requests", requests[key][0]))
             ambiguous.add(key)

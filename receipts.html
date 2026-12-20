@@ -46,6 +46,8 @@ button.primary:hover:enabled,#save:hover:enabled{background:#083e35}
 .summary,#explain{margin:12px 0 18px}
 #files{border-top:1px solid var(--rule)}
 label{display:flex;align-items:center;position:relative;gap:16px;min-height:82px;border-bottom:1px solid var(--rule);padding:10px 4px}
+label.misplaced{padding-left:12px;box-shadow:inset 3px 0 var(--red);background:#fff1e9}
+label.misplaced .slot,label.misplaced small{color:var(--red)}
 label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;min-width:0}
 label b{margin-left:auto;font-size:21px;color:var(--dark)}
 label small{display:block;margin-top:2px;color:var(--dim);font-size:14px}
@@ -390,6 +392,13 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     }
     return "received";
   }
+  function looksLikeReceipt(row) {
+    // Match the CLI guard without scanning nested prompts or metadata.
+    return has(row, "response") || has(row, "error") ||
+      (isObj(row.result) &&
+        ["succeeded", "errored", "canceled", "expired"].includes(row.result.type));
+  }
+
   function reconcile(input) {
     var errorsOnly = input && input.output === undefined && input.errors instanceof Uint8Array;
     if (
@@ -416,7 +425,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       eachRecord(input.requests, "requests", function (parsed, line) {
         var row = parsed.row,
           key = parsed.key;
-        if (has(row, "response") || has(row, "error"))
+        if (looksLikeReceipt(row))
           throw { code: "receipt_in_requests", source: "requests", line: line };
         if (requests.has(key)) {
           var old = requests.get(key);
@@ -586,7 +595,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     invalid_id: ['Expected a nonblank custom_id string.', 'custom_id 应为非空白字符串。'],
     invalid_response: ['Expected an error or a response with integer status_code.', '需要错误信息或带整数 status_code 的响应。'],
     empty_requests: ['The request file is empty.', '请求文件为空。'],
-    receipt_in_requests: ['Found a receipt in the request file.', '请求文件中出现回执。'],
+    receipt_in_requests: ['This line looks like a result. Select the original request JSONL for this job and check again.', '这行像是回执。请选择本批次提交时的请求文件，再核对一次。'],
     duplicate_request: ['Repeated request', '请求重复'], duplicate_receipt: ['Repeated receipt', '回执重复'],
     unexpected: ['Unknown ID', '意外编号'], missing: ['Missing receipt', '缺少回执'],
     cross_file_duplicate: ['ID in both files', '两个文件都有同一编号'],
@@ -633,6 +642,14 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     id('result').dataset.state = state;
     id('run').disabled = busy;
     id('save').disabled = !ready;
+    for (const name of fields) {
+      const bad = state === 'invalid' && report.source === name;
+      const input = id(name);
+      input.closest('label').classList.toggle('misplaced', bad);
+      if (bad) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      input.setAttribute('aria-describedby', name + 'State fileLimit' + (bad ? ' explain' : ''));
+    }
     id('outcome').hidden = !report || state === 'invalid';
     id('details').hidden = !report?.issues?.length;
     id('counts').replaceChildren();
@@ -648,7 +665,10 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     const partial = report.errors_only && state === 'review';
     put('summaryTitle', t(partial ? 'errorTitle' : state === 'conflict' ? 'conflictTitle' : state));
     if (current.code === 2) {
-      put('explain', [at(report), t(report.error)].filter(Boolean).join(' — '));
+      const location = report.line && fields.includes(report.source)
+        ? t(report.source) + (zh ? ' · 第 ' + count(report.line) + ' 行' : ' · Line ' + count(report.line))
+        : at(report);
+      put('explain', [location, t(report.error)].filter(Boolean).join(' — '));
       return;
     }
     put('explain', t(partial ? 'partialNote' : state + 'Note'));

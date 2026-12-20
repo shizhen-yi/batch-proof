@@ -199,6 +199,38 @@ class Reconcile(unittest.TestCase):
             self.assertEqual(report, {"error": "receipt_in_requests", "source": "requests", "line": 2})
             self.assertFalse(self.dest.exists())
 
+    def test_other_batch_results_in_requests_block_export_even_if_every_id_matches(self):
+        for status in ("succeeded", "errored", "canceled", "expired"):
+            for option in ("--index", "--ordered", "--review"):
+                with self.subTest(status=status, option=option):
+                    record = {"custom_id": "b", "result": {"type": status, "message": "private"}}
+                    report = self.run_case(2, [req("a"), record], [ok("b"), ok("a")], [], option)
+                    self.assertEqual(report, {"error": "receipt_in_requests", "source": "requests", "line": 2})
+                    self.assertFalse(self.dest.exists())
+
+    def test_only_top_level_result_markers_count(self):
+        rows = [
+            {"custom_id": "a", "body": {"result": {"type": "expired"}}},
+            {"custom_id": "b", "result": "private text"},
+            {"custom_id": "c", "result": {"type": ["errored"]}},
+            {"custom_id": "d", "result": {"type": "custom"}},
+            {"custom_id": "e"},
+        ]
+        report = self.run_case(0, rows, [ok(k) for k in "abcde"])
+        self.assertEqual(report["matched"], len(rows))
+
+    def test_escaped_marker_in_errors_only_request_file(self):
+        (self.cwd / "request").write_bytes(b'{"custom_id":"private","res\\u0075lt":{"type":"exp\\u0069red"}}\n')
+        (self.cwd / "errors").write_bytes(encode([fail("private")]))
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", str(CLI), "request", "--errors-only", "errors",
+             "--index", self.dest.name], cwd=self.cwd, capture_output=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(json.loads(proc.stdout),
+                         {"error": "receipt_in_requests", "source": "requests", "line": 1})
+        self.assertFalse(self.dest.exists())
+
     def test_index_separates_error_and_missing_without_payloads(self):
         keys = ["private-A", "private-B", "private-C", "private-D"]
         report = self.run_case(1, list(map(req, keys)), [ok(keys[2]), ok(keys[0])],

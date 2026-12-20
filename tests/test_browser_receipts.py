@@ -86,6 +86,16 @@ def cases():
     out.append(case("nan_constant", b'{"custom_id":"a","n":NaN}\n', [row("a")], []))
     out.append(case("surrogate_id", b'{"custom_id":"\\ud800"}\n', [row("a")], []))
     out.append(case("receipt_in_manifest", [request("a"), row("b")], [row("a")], []))
+    for status in ("succeeded", "errored", "canceled", "expired"):
+        records = [request("a"), {"custom_id": "b", "result": {"type": status}}]
+        out.append(case("result_in_requests_" + status, records, [row("b"), row("a")]))
+        out.append(case("result_in_errors_only_" + status, records, None, [row("b", error_marker=True)]))
+    out.append(case("escaped_result_type",
+                    b'{"custom_id":"a","res\\u0075lt":{"type":"exp\\u0069red"}}\n', [row("a")]))
+    out.append(case("nested_result", [{"custom_id": "a", "body": {"result": {"type": "expired"}}}],
+                    [row("a")]))
+    for i, value in enumerate([None, "succeeded", {"type": ["expired"]}, {"type": "custom"}]):
+        out.append(case("non_receipt_result_" + str(i), [{"custom_id": "a", "result": value}], [row("a")]))
     out.append(case("invalid_response_shape", [request("a")],
                     [{"custom_id": "a", "response": {"body": {}}}], []))
     out.append(case("http_failure", [request("a")], [row("a", status=500)], []))

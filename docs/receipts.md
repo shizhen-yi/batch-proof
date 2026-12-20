@@ -34,7 +34,9 @@ python3 tools/reconcile.py REQUESTS OUTPUT [ERRORS] [--ordered NEW_FILE | --revi
 
 Use the files from **one job**. Include its error file if it exists. An empty output file is accepted. If there is no output file, see below. Matching uses exact `custom_id` strings, including case and spaces. Reusing IDs across jobs can make unrelated responses look like a match.
 
-The reader expects UTF-8 JSONL with one object per line. Every object needs a nonblank string `custom_id`. Only receipts may have top-level `response` or `error` keys. The request reader checks these markers to catch misplaced files. It does not validate API request bodies. Results follow the [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch). Each has an explicit error or a response with an integer `status_code`. Other envelopes, including Anthropic Message Batches, need a separate reader. The [small fixtures](../examples/receipts/) omit service parameters and are for local tests only.
+The reader expects UTF-8 JSONL with one object per line. Every object needs a nonblank string `custom_id`. Only receipts may have top-level `response` or `error` keys. It does not validate API request bodies. Results follow the [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch). Each has an explicit error or a response with an integer `status_code`. Other envelopes, including Anthropic Message Batches, need a separate reader. The [small fixtures](../examples/receipts/) omit service parameters and are for local tests only.
+
+The browser, CLI and `--prepare` also reject request rows whose top-level `result.type` is `succeeded`, `errored`, `canceled` or `expired`. These markers occur in [Message Batch results](https://platform.claude.com/docs/en/build-with-claude/batch-processing). A custom extension with the same shape will also trigger `receipt_in_requests`. Text or a `result` inside the request body is unaffected. Use the original request file and check the job ID before retrying the check. No file is exported when this error occurs.
 
 | Exit | Status | What happens |
 | --- | --- | --- |
@@ -101,6 +103,8 @@ python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index err
 命令行只传一份非空错误文件，可选 `--index`。报告中的 `"errors_only": true` 表明只查了错误回执。正常核对后仍为 `review`，退出码 1。缺少回执只说明错误文件里没有这条记录，重试前先查结果文件和任务最终状态。遇到重复、意外编号或放错位置的成功回执时禁止导出。错误文件为空则报 `empty_errors`，退出码 2。需要按顺序导出结果或复查原文时，请提供结果文件。
 
 用 Python 3.9 或更高版本，在本地检查同一批任务的请求、结果和错误文件。脚本不联网，不重发任务。用法和参数顺序见页首。[运行示例](../README.zh-CN.md)
+
+网页、命令行和 `--prepare` 都会检查请求行最外层的 `result.type`。如果值是 `succeeded`、`errored`、`canceled` 或 `expired`，工具会指出所在行并停止导出。自定义扩展用了相同结构也会触发 `receipt_in_requests`。请求正文里的同名字段和普通文字不受影响。换回本批次提交时的请求文件，核实任务编号后再检查。此检查不解析其他服务的结果。
 
 文件采用 UTF-8 JSONL，每行一个对象。每条记录都要有非空字符串 `custom_id`。区分大小写和空格。请求文件中只要出现顶层 `response` 或 `error` 字段就会报错，以免误拿结果当请求。脚本不校验请求正文是否满足 API 要求。如果有错误文件，请一并传入。全部失败时可以传入空的结果文件。这里读取 OpenAI Batch 风格的回执。错误信息和结果至少需要提供一项，结果里的 `status_code` 必须是整数。样例省略了服务参数，仅用于本地测试。
 

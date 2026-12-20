@@ -51,6 +51,19 @@ class PrepareRunTests(unittest.TestCase):
     def prepare(self, source: Path, target: Path):
         return run_cli(str(source), "--prepare", str(target), cwd=self.root)
 
+    def test_prepare_rejects_a_result_in_a_later_row(self):
+        for status in ("succeeded", "errored", "canceled", "expired"):
+            with self.subTest(status=status):
+                record = {"custom_id": "b", "result": {"type": status, "message": "private"}}
+                raw = b'{"custom_id":"a"}\n' + json.dumps(record).encode()
+                source = self.write("requests.jsonl", raw)
+                target = self.root / "new.jsonl"
+                code, report, stderr = self.prepare(source, target)
+                self.assertEqual((code, stderr), (2, ""))
+                self.assertEqual(report, {"error": "receipt_in_requests", "source": "requests", "line": 2})
+                self.assertEqual(source.read_bytes(), raw)
+                self.assertFalse(target.exists())
+
     def test_prepare_preserves_order_bytes_and_only_top_level_id(self):
         # Includes a >2**53 integer, Chinese text, escaped string content,
         # nested custom_id, indentation, and a final line without '\n'.
