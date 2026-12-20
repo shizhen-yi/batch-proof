@@ -39,14 +39,21 @@ def looks_like_receipt(row):
     )
 
 
-def records(path, source):
+def number_token(text):
+    # JSON arrays decode as lists, so a tuple can only represent a number.
+    # Keep its spelling. Floating point rounding and True == 1 can hide edits.
+    return (text,)
+
+
+def records(path, source, *, compare=False):
     """Parse strictly. Retain original bytes for lossless optional exports."""
+    options = dict(parse_int=number_token, parse_float=number_token) if compare else {}
     try:
         with path.open("rb") as stream:
             for line, raw in enumerate(stream, 1):
                 try:
                     row = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys,
-                                     parse_constant=reject_constant)
+                                     parse_constant=reject_constant, **options)
                 except (ValueError, RecursionError):
                     raise Invalid("invalid_json", source, line) from None
                 if not isinstance(row, dict):
@@ -58,11 +65,61 @@ def records(path, source):
                     key.encode("utf-8")
                 except UnicodeError:
                     raise Invalid("invalid_id", source, line) from None
-                if source == "requests" and looks_like_receipt(row):
+                if (source == "requests" or compare) and looks_like_receipt(row):
                     raise Invalid("receipt_in_requests", source, line)
+                if compare and (not isinstance(row.get("body"), dict) or not row["body"]):
+                    raise Invalid("invalid_request_body", source, line)
                 yield key, line, row, raw
     except OSError:
         raise Invalid("read_failed", source) from None
+
+
+def compare_draft(approved, draft):
+    """Compare two explicit selections before re-keying. Never infer which rows to retry."""
+    original, seen = {}, {}
+    counts, issues = Counter(), []
+
+    def note(reason, source, line, first=None):
+        counts[reason] += 1
+        if len(issues) < 24:
+            issue = dict(reason=reason, source=source, line=line)
+            if first:
+                issue["first"] = first
+            issues.append(issue)
+
+    approved_rows = draft_rows = 0
+    for key, approved_rows, row, _ in records(approved, "approved", compare=True):
+        if key in original:
+            note("duplicate_id", "approved", approved_rows,
+                 dict(source="approved", line=original[key][0]))
+        else:
+            original[key] = (approved_rows, row)
+    if not approved_rows:
+        raise Invalid("empty_requests", "approved")
+
+    for key, draft_rows, row, _ in records(draft, "draft", compare=True):
+        if key in seen:
+            note("duplicate_id", "draft", draft_rows, dict(source="draft", line=seen[key]))
+            continue
+        seen[key] = draft_rows
+        if key not in original:
+            note("unexpected_id", "draft", draft_rows)
+            continue
+        line, expected = original.pop(key)
+        try:
+            changed = row != expected
+        except RecursionError:
+            raise Invalid("comparison_too_deep", "draft", draft_rows) from None
+        if changed:
+            note("request_changed", "draft", draft_rows, dict(source="approved", line=line))
+    if not draft_rows:
+        raise Invalid("empty_requests", "draft")
+    for line, _ in original.values():
+        note("missing_from_draft", "approved", line)
+    return {"scope": "draft_only", "status": "different" if counts else "unchanged",
+            "approved_rows": approved_rows, "draft_rows": draft_rows, "written": 0,
+            "issues": issues, "counts": dict(counts),
+            "issues_omitted": sum(counts.values()) - len(issues)}, int(bool(counts))
 
 
 def receipt(row, source, line):
@@ -301,6 +358,9 @@ def main():
                         help="Check requests against just the error file. Missing lines may "
                              "have output elsewhere. Use alone or with --index.")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--compare-draft", type=Path, action="append", metavar="DRAFT",
+                       help="Compare manually selected requests with an unsent retry draft "
+                            "by exact ID, before changing IDs. Reads two files, writes nothing.")
     group.add_argument("--ordered", type=Path, help="Write aligned responses in request order")
     group.add_argument("--review", type=Path, help="Write original requests needing manual review")
     group.add_argument("--index", type=Path,
@@ -309,7 +369,10 @@ def main():
                        help="Write a new file with run-specific IDs before submission. "
                             "Includes original prompts. Never use on an existing job.")
     args = parser.parse_args()
-    if args.errors_only:
+    if args.compare_draft:
+        if len(args.compare_draft) != 1 or args.errors_only or args.output or args.errors:
+            parser.error("--compare-draft takes only the selected requests and one draft")
+    elif args.errors_only:
         if (len(args.errors_only) != 1 or args.output or args.errors or
                 args.prepare or args.review or args.ordered):
             parser.error("--errors-only expects one error file and supports only --index")
@@ -317,9 +380,11 @@ def main():
     elif args.prepare and args.output:
         parser.error("--prepare takes only the original unsent requests and a new destination")
     elif not args.prepare and not args.output:
-        parser.error("provide output, --errors-only FILE or --prepare for unsent requests")
+        parser.error("provide output, --errors-only FILE, --compare-draft DRAFT or --prepare")
     try:
-        if args.prepare:
+        if args.compare_draft:
+            report, code = compare_draft(args.requests, args.compare_draft[0])
+        elif args.prepare:
             report, code = prepare(args.requests, args.prepare)
         else:
             report, code = reconcile(args)

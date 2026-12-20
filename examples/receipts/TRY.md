@@ -71,11 +71,49 @@ Only questions 10 and 20 change between the two fictional runs. The old answers 
 
 Omit `--rows 27` for 50,000 questions and 5,000 wrong answers. The script exits 0 when all four expected outcomes hold.
 
+## Did the retry keep the attachment?
+
+In this fictional example, a retry script copied the question about a museum label but dropped the file. Both IDs survived. The draft also reverses the rows. Compare it **before** assigning new IDs.
+
+```sh
+python3 tools/reconcile.py examples/receipts/draft/approved.jsonl --compare-draft examples/receipts/draft/dropped.jsonl
+```
+
+Expect exit **1** and one `request_changed`. The report points to line 1 of the draft and line 2 of the approved file. Look inside `body.input[0].content`. The draft kept the text and lost the `input_file` part.
+
+```sh
+python3 tools/reconcile.py examples/receipts/draft/approved.jsonl --compare-draft examples/receipts/draft/intact.jsonl
+```
+
+Expect exit **0** and `unchanged`. The rows and object keys moved but the selected requests are intact.
+
+For your own job, save only the original rows you independently chose as `approved.jsonl`. The `--review` file includes missing receipts too. Check job status, file completeness and whether a retry makes sense before selecting rows. Use `python3 tools/reconcile.py approved.jsonl --compare-draft draft.jsonl` with the original IDs on both sides. Keep both files private. This check sends nothing and writes no files.
+
 ## 中文
 
 进入同时包含 `tools` 和 `examples` 的目录，使用 Python 3.9 或更新版本。无需联网、密钥或其他依赖。样例缺少实际服务参数，仅用于本地练习。输出文件请放在支持硬链接的私有目录，并使用新文件名。
 
-依次运行上面前四条 `tools/reconcile.py` 命令。最后的错批实验可以单独跑。
+### 重试时附件还在吗？
+
+假设两条请求都保留了编号，重试脚本却只复制了问题，漏掉了要识别的展签文件。先用这组虚构数据试一次。
+
+```sh
+python3 tools/reconcile.py examples/receipts/draft/approved.jsonl --compare-draft examples/receipts/draft/dropped.jsonl
+```
+
+预期退出码为 **1**，报告一处 `request_changed`。原稿第 2 行对应草稿第 1 行。检查 `body.input[0].content`，会发现草稿保留了文字，却漏掉了 `input_file`。
+
+```sh
+python3 tools/reconcile.py examples/receipts/draft/approved.jsonl --compare-draft examples/receipts/draft/intact.jsonl
+```
+
+预期退出码为 **0**，状态为 `unchanged`。行序和对象键序变化不影响结果。
+
+处理自己的文件时，先核实任务状态和文件是否齐全。`--review` 里也有没找到回执的请求。请自行判断该重试哪些行，只将选定的原始请求保存为 `approved.jsonl`。在更换编号前运行 `python3 tools/reconcile.py approved.jsonl --compare-draft draft.jsonl`，两边都保留原编号。两份文件都要保密。检查只读本地文件，不发送请求，不创建文件。
+
+### 四条请求与三条回执
+
+下面的步骤对应英文部分最前面的四条命令。附件检查和最后的错批实验都能单独运行。
 
 1. 第一个命令生成 `lines.jsonl`。退出码 **1**，状态为 `review`，共四行。请求 1 和 3 分别在结果文件第 2、1 行。请求 2 失败，错误在错误文件第 1 行。请求 4 缺少回执，是否需要重试还得先查任务最终状态。
 2. 第二个命令给尚未提交的新任务分配独立编号，生成 `fresh.jsonl`。退出码 **0**，状态为 `prepared`。副本含原始提示词，不要分享。命令只在本地写文件。

@@ -318,5 +318,77 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                          (1, "received"))
 
 
+class DraftComparison(unittest.TestCase):
+    def compare(self, reference, draft, expected, *extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = (Path(tmp, "private-" + name) for name in ("original", "draft"))
+            for path, rows in [(a, reference), (b, draft)]:
+                path.write_bytes(rows if isinstance(rows, bytes) else encode(rows))
+            before = {p.name: p.read_bytes() for p in Path(tmp).iterdir()}
+            proc = subprocess.run([sys.executable, "-I", "-B", str(CLI), a,
+                                   "--compare-draft", b, *extra],
+                                  cwd=tmp, capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, expected, proc.stderr)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in Path(tmp).iterdir()})
+            for marker in (b"private", tmp.encode(), b"file-fictional"):
+                self.assertNotIn(marker, proc.stdout + proc.stderr)
+            if extra:
+                return
+            self.assertFalse(proc.stderr)
+            report = json.loads(proc.stdout)
+            if expected < 2:
+                self.assertEqual(report["scope"], "draft_only")
+                self.assertEqual(report["written"], 0)
+                self.assertEqual(report["status"], "different" if expected else "unchanged")
+            return report
+
+    def test_draft_attachment_and_line_references(self):
+        folder = CLI.parents[1] / "examples" / "receipts" / "draft"
+        original, dropped, intact = ((folder / (name + ".jsonl")).read_bytes()
+                                     for name in ("approved", "dropped", "intact"))
+        self.compare(original, intact, 0)
+        report = self.compare(original, dropped, 1)
+        self.assertEqual(report["counts"], {"request_changed": 1})
+        self.assertEqual(report["issues"], [
+            {"source": "draft", "line": 1, "reason": "request_changed",
+             "first": {"source": "approved", "line": 2}}])
+
+    def test_draft_values_and_number_spelling(self):
+        a = b'{"custom_id":"private-a","body":{"data":[1,2],"x":1}}'
+        b = b' {"body": {"x": 1,"data":[1, 2]}, "custom_id":"private-\\u0061"}\r\n'
+        self.compare(a, b, 0)
+        for value in (b'true', b'"1"', b'1.0', b'1e0', b'null', b'[1]'):
+            self.compare(a, b.replace(b'"x": 1', b'"x": ' + value), 1)
+        self.compare(a, b.replace(b'[1, 2]', b'[2, 1]'), 1)
+        self.compare(a.replace(b'"x":1', b'"x":1e500'), b.replace(b'"x": 1', b'"x":2e500'), 1)
+
+    def test_draft_identifier_sets_and_limits(self):
+        a, b = req("private-a"), req("private-b")
+        self.compare([a, b], [b, a], 0)
+        for expected, draft in [([a, a], [a]), ([a], [a, a]), ([a, b], [a]), ([a], [a, b])]:
+            self.compare(expected, draft, 1)
+        report = self.compare([a], [req("private-A")], 1)
+        self.assertEqual(report["counts"], {"missing_from_draft": 1, "unexpected_id": 1})
+        many = [req("private-" + str(i)) for i in range(27)]
+        edited = [dict(row, url="/changed") for row in many]
+        report = self.compare(many, edited, 1)
+        self.assertEqual((len(report["issues"]), report["issues_omitted"]), (24, 3))
+
+    def test_draft_refuses_empty_invalid_and_receipt_files(self):
+        good = [req("private-a")]
+        for bad in ([], [ok("private-a")], [req(" ")], [{"custom_id": "private-a"}],
+                    [{"custom_id": "private-a", "body": {}}], b"bad",
+                    b'{"custom_id":"private-a","body":{"x":1,"x":2}}'):
+            self.compare(good, bad, 2)
+            self.compare(bad, good, 2)
+
+    def test_draft_is_a_separate_read_only_mode(self):
+        rows = [req("private-a")]
+        for opt in ("--errors-only", "--review", "--compare-draft", "--index",
+                    "--ordered", "--prepare"):
+            self.compare(rows, rows, 2, opt, "unused")
+
+
+
 if __name__ == "__main__":
     unittest.main()

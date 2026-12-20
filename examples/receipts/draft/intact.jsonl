@@ -1,0 +1,2 @@
+{"custom_id":"label","method":"POST","url":"/v1/responses","body":{"input":[{"role":"user","content":[{"type":"input_text","text":"What year is on this label?"},{"type":"input_file","file_id":"file-fictional-label"}]}],"model":"fictional"}}
+{"custom_id":"map","method":"POST","url":"/v1/responses","body":{"input":"Name the map.","model":"fictional"}}

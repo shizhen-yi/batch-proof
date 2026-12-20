@@ -74,6 +74,24 @@ The CLI accepts one nonempty error file and an optional `--index`. It marks the 
 
 Duplicates, unknown IDs or misplaced successes block export. An empty error file by itself returns `empty_errors` (exit 2). This mode cannot write ordered output or a raw review file. For those exports, provide the output file as usual.
 
+### Compare a retry draft
+
+A [developer described losing an attachment during a retry](https://community.openai.com/t/1420589). Even a perfect ID match in a results file cannot show which file reference actually went into the retry. Compare the requests while you still have both copies.
+
+`python3 tools/reconcile.py approved.jsonl --compare-draft draft.jsonl`
+
+Run this on two private files before changing IDs. The first contains the exact original requests you selected. The second is the unsent draft produced by your retry process. Keep the same `custom_id` values in both. [Try an example that drops a file reference](../examples/receipts/TRY.md#did-the-retry-keep-the-attachment).
+
+The checker compares the whole request, including nested attachment references, model, endpoint and any extra fields. It ignores line order, object key order, JSON whitespace outside strings and equivalent character escapes. It preserves array order, whitespace inside strings and number spelling. For example, `1`, `1.0` and `true` are distinct. Each row needs a nonblank string ID and a nonempty `body` object. A selection may retain nonconsecutive IDs from an older prepared file. This mode checks the selected content only.
+
+| Exit | Interpretation |
+| --- | --- |
+| 0 | `unchanged` means both selections agree on every ID and request. |
+| 1 | `different` flags changed requests, duplicate IDs, missing or extra rows. A renamed ID appears as missing and extra. |
+| 2 | Stop. A file, record or invocation was invalid. |
+
+The report lists counts and up to 24 line references. This mode holds the originals in memory and writes no files. It cannot see a mistake shared by both inputs, check an attachment’s availability, verify that the service accepts the request, or decide whether a retry is safe or billable. Inspect any intentional changes separately.
+
 ### Read the line index
 
 For the [four-request example](../examples/receipts/partial), the two rows that need attention look like this.
@@ -141,3 +159,15 @@ python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index err
 `--ordered`、`--review` 和 `--index` 都需要支持硬链接的本地私有目录。工具在临时目录中完整写入并关闭文件，再为它创建目标文件名。退出码为 2 时请勿使用目标文件。写入失败现在返回 `export_write_failed`，替代原来的 `write_failed_check_for_partial_file`。目标已存在时仍返回 `destination_exists`。中断后请检查是否遗留含私有数据的 `.batch-proof-` 临时目录。
 
 **请妥善保管文件。** 索引能透露批次大小、顺序和错误类型。`--ordered` 和 `--review` 含原文。默认报告隐藏编号及内容。脚本在内存中保存索引，导出原文时还会保留所需原始行。写出时只在行尾缺少换行时补齐。仅创建新文件，绝不覆盖。未触发导出时不会打开目标路径，请检查 `written` 字段，避免误用旧文件。复查清单不能直接用来自动重试。重发可能产生费用、重复执行或再次触发同一个限制。
+
+### 比对重试草稿
+
+[有开发者提到重试时漏掉了附件](https://community.openai.com/t/1420589)。即使回执编号都匹配，也无法据此判断重试时带上了哪份附件。保留原稿和草稿，发送前先做一次对照。
+
+在更换编号前运行 `python3 tools/reconcile.py approved.jsonl --compare-draft draft.jsonl`。第一份文件只放人工选定的原始请求，第二份是重试流程生成、尚未发送的草稿，保留相同的 `custom_id`。两份都要保密。[试一次附件丢失的例子](../examples/receipts/TRY.md#中文)。
+
+检查覆盖整条请求，包括嵌套的附件引用、模型、接口路径及其他字段。行序、对象键序、字符串外空白和等价字符转义可以不同。数组顺序、字符串内空白和数字写法须一致。`1`、`1.0` 和 `true` 有区别。每行都要有非空白字符串编号和非空 `body` 对象。选出的请求可保留原批次中不连续的编号。
+
+退出码 **0** 表示两边一致。**1** 表示请求改变、编号重复、少行或多行。改名会产生一条缺失和一条多余。**2** 表示文件、记录或用法无效，应停止检查。报告显示计数和最多 24 处行号。原始请求在内存中比对，不写文件。
+
+两份输入共同的错误无法检出。检查无法验证附件是否仍然可用、服务是否会接受请求、重试是否安全或是否会计费。请另行核实有意改动的字段。

@@ -50,6 +50,10 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 
 Expect exit 1 and four rows in `lines.jsonl`. Requests 1 and 3 map to output lines 2 and 1. Request 2 points to error line 1. Request 4 has no matching receipt. Check whether both files are complete before you consider a retry.
 
+### Check a retry draft before changing IDs
+
+The same two IDs can hide a missing attachment. [Compare two fictional drafts](examples/receipts/TRY.md#did-the-retry-keep-the-attachment) against the original rows you chose. The local `--compare-draft` check points to the changed lines without printing their contents. You decide which requests belong in the retry.
+
 ## Check the answer against a source row
 
 **The draft says 1886 for the field clock.** That value is real, but belongs to the signal lamp in the next row. First see why the source is wrong, then preview a correction that changes 1886 to 1884 while deliberately leaving the source ID wrong.
