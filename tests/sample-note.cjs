@@ -156,10 +156,25 @@ async function checkNote(browser, source, { zh = false, width = 390, space = fal
       await line(1).click();
       await el('noteReason').fill('private draft');
       await click('notePreview');
+      if (width <= 820) {
+        await click('useFiles');
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'sourceTitle');
+        assert.equal(await el('noteReason').inputValue(), 'private draft');
+      } else {
+        assert(await el('useFiles').isHidden());
+      }
       await el('requests').setInputFiles({
         name: 'local-only.jsonl', mimeType: 'application/x-ndjson',
         buffer: Buffer.from('{"custom_id":"example-id","body":{"input":"local"}}\n')
       });
+      assert(await el('useFiles').isHidden());
+      if (width <= 820) {
+        // The example puts the result first. The next file must stay in view when that order flips.
+        assert(await el('output').evaluate(node => {
+          const box = node.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= innerHeight;
+        }));
+      }
       assert(await el('rowNote').isHidden());
       assert(await thread.isHidden());
       assert.equal(await el('noteReason').inputValue(), '');
