@@ -33,6 +33,9 @@ button:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid 
 button:hover:not(:disabled),label:hover{background:#e9e7dc}
 button.primary,#save:enabled{color:#fff;border-color:var(--dark);background:var(--dark)}
 button.primary:hover:enabled,#save:hover:enabled{background:#083e35}
+#run.errors-only{background:#834609;border-color:#834609}
+#run.errors-only:enabled:hover{background:#633404}
+#coverage{color:#73400d;margin:12px 0}
 #lang{margin-left:auto;padding-inline:17px}
 .opening{padding:34px 0 28px;border-bottom:1px solid}
 .opening p:not(.tag,.fine){font-size:18px}
@@ -63,6 +66,7 @@ dd{font:500 36px/1.2 var(--mono);margin-top:4px}
 #issues{list-style:none;padding:0}
 li{padding:10px 0;border-bottom:1px solid var(--rule);display:flex;gap:4px 10px;justify-content:space-between;flex-wrap:wrap}
 li b{font-size:15px;color:var(--red)}
+li.unconfirmed b{color:var(--dim)}
 li span{font:14px/1.5 var(--mono);overflow-wrap:anywhere}
 details{border-block:1px solid;padding:6px 0}
 details p{margin:0 0 14px}
@@ -117,7 +121,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         <label><span class="slot">03</span><span><strong id="errorsLabel" data-text="errors"></strong><small role="status" aria-live="polite" id="errorsState"></small></span>
           <input type="file" id="errors" aria-labelledby="errorsLabel" aria-describedby="errorsState fileLimit" accept=".jsonl,.ndjson,.txt,application/x-ndjson"><b aria-hidden="true">＋</b></label>
       </div>
-      <div class="actions"><button id="run" data-text="run" class="primary"></button><button id="reset" data-text="reset"></button></div>
+      <p id="coverage" class="fine" role="status" hidden data-text="coverage"></p>
+      <div class="actions"><button id="run" data-text="run" class="primary" aria-describedby="coverage"></button><button id="reset" data-text="reset"></button></div>
       <p class="fine" id="fileLimit" data-text="limit"></p>
     </section>
     <section id="result" data-state="idle" aria-labelledby="summaryTitle">
@@ -386,10 +391,11 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     return "received";
   }
   function reconcile(input) {
+    var errorsOnly = input && input.output === undefined && input.errors instanceof Uint8Array;
     if (
       !input ||
       !(input.requests instanceof Uint8Array) ||
-      !(input.output instanceof Uint8Array) ||
+      (!errorsOnly && !(input.output instanceof Uint8Array)) ||
       (input.errors !== undefined && !(input.errors instanceof Uint8Array))
     )
       return fail("invalid_input", "input");
@@ -443,6 +449,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     } catch (e) {
       return fail(e.code || "invalid_json", e.source || "requests", e.line);
     }
+    if (errorsOnly && !results.size) return fail("empty_errors", "errors");
     var matched = 0,
       review = 0;
     requests.forEach(function (req, key) {
@@ -479,6 +486,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       issues: notes,
       issues_omitted: total - notes.length,
     };
+    if (errorsOnly) report.errors_only = true;
     var index = [];
     if (!conflicts) {
       requests.forEach(function (req, key) {
@@ -527,7 +535,15 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     conflict: ['Try a duplicate receipt', '试一条重复回执'],
     sampleNote: ['Opening an example clears your selection.', '打开示例将清空已选文件。'],
     sourceTitle: ['Your batch', '选择文件'],
-    sameJob: ['Check the job ID and choose its files. Include the error file if you have it, or failures may look missing.', '请核对任务 ID，选用同一批次的文件。如果有错误文件也请选上，否则失败的请求可能显示为缺失。'],
+    sameJob: ['Check the job ID. Choose Requests and either Output or Errors. Include both receipt files if available.', '请核对任务 ID，选择同一批次的请求文件和至少一份回执。结果和错误文件都有时，请一并选上。'],
+    onlyAction: ['Check errors only', '只核对错误回执'],
+    onlyTag: ['Errors only', '仅错误回执'],
+    noOutput: ['Not selected', '未选择'],
+    coverage: ['No output file selected. A missing receipt may be in a separate output file.', '未选结果文件。没有错误回执的请求，可能在结果文件里有记录。'],
+    partialNote: ['Missing means there is no entry in this error file. Check for a separate output file before retrying.', '缺失表示错误文件里没有这条回执。重试前请核对是否另有结果文件。'],
+    errorsFound: ['Errors', '错误回执'],
+    withoutReceipt: ['No receipt', '缺少回执'],
+    errorTitle: ['What the error file shows', '错误文件中有哪些记录？'],
     requests: ['Requests', '请求文件'], output: ['Output', '结果文件'], errors: ['Errors', '错误文件'],
     required: ['Choose JSONL', '选择 JSONL 文件'], optional: ['Optional', '选填'],
     selected: ['Selected', '已选择'], run: ['Check receipts', '核对回执'], reset: ['Reset', '清空'],
@@ -540,7 +556,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     idle: ['Start with a sample', '从示例开始'],
     idleNote: ['Try four requests. Two have responses, one failed and one has no receipt. See where each one landed.', '点上方第一组示例。四条请求里，两条收到结果，一条失败，还有一条没有回执。看看对应的行号。'],
     pending: ['Ready to check?', '准备核对'],
-    pendingNote: ['Choose requests and output, then check the batch. Changing any file clears the previous index.', '选好请求和结果文件后点“核对回执”。更换文件会清除旧索引。'],
+    pendingNote: ['Choose requests and at least one receipt file. Changing any file clears the previous index.', '请选择请求文件及至少一份回执文件。更换文件会清除旧索引。'],
     invalid: ['Check the input', '请检查输入'],
     conflictTitle: ['Conflicting records', '记录有冲突'],
     conflictNote: ['Fix duplicates, unknown IDs or misplaced successes before exporting. No receipt wins a tie.', '请先排查重复记录、意外编号和误放的成功回执。遇到冲突时不会自动取舍。'],
@@ -560,7 +576,8 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     footer: ['Local check · No automatic retry', '本地检查 · 不自动重试']
   };
   const messages = {
-    missing_files: ['Choose both requests and output files.', '请选择请求和结果两个文件。'],
+    missing_files: ['Choose requests and at least one output or error file.', '请选择请求文件，并提供结果文件或错误文件。'],
+    empty_errors: ['The error file is empty. Choose a nonempty error file or add the output file.', '错误文件为空。请选择有记录的错误文件，或补充结果文件。'],
     too_large: ['Files exceed 8 MiB in total.', '文件合计超过 8 MiB。'],
     too_many: ['File exceeds 20,000 lines.', '文件超过 2 万行。'],
     read_failed: ['Could not read the file. Select it again.', '无法读取，请重新选择。'],
@@ -595,8 +612,16 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     for (const name of fields) {
       const file = id(name).files[0];
       if (file) selected = true;
-      put(name + 'State', file ? t('selected') + ' · ' + count(file.size) + ' B' : t(name === 'errors' ? 'optional' : 'required'));
+      put(name + 'State', file ? t('selected') + ' · ' + count(file.size) + ' B' : t(name === 'errors' && id('output').files.length ? 'optional' : 'required'));
     }
+    const only = !!(id('requests').files.length && id('errors').files.length && !id('output').files.length);
+    put('run', t(only ? 'onlyAction' : 'run'));
+    id('run').classList.toggle('errors-only', only);
+    id('coverage').hidden = !only;
+    if (only) {
+      put('outputState', t('noOutput'));
+      id('run').setAttribute('aria-describedby', 'coverage');
+    } else id('run').removeAttribute('aria-describedby');
     id('sampleNote').hidden = !selected;
     for (const key of Object.keys(examples)) {
       if (selected) id(key).setAttribute('aria-describedby','sampleNote');
@@ -613,21 +638,26 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     id('counts').replaceChildren();
     id('issues').replaceChildren();
     put('omitted', '');
-    put('source', t(example ? example + 'Tag' : selected ? 'yours' : 'sample'));
+    put('source', t(example ? example + 'Tag' : only ? 'onlyTag' : selected ? 'yours' : 'sample'));
     put('gate', t(ready ? 'gate' : state === 'idle' ? 'wait' : 'block'));
     if (!report) {
       put('summaryTitle', t(busy ? 'reading' : selected ? 'pending' : 'idle'));
       put('explain', busy ? '' : t(selected ? 'pendingNote' : 'idleNote'));
       return;
     }
-    put('summaryTitle', t(state === 'conflict' ? 'conflictTitle' : state));
+    const partial = report.errors_only && state === 'review';
+    put('summaryTitle', t(partial ? 'errorTitle' : state === 'conflict' ? 'conflictTitle' : state));
     if (current.code === 2) {
       put('explain', [at(report), t(report.error)].filter(Boolean).join(' — '));
       return;
     }
-    put('explain', t(state + 'Note'));
+    put('explain', t(partial ? 'partialNote' : state + 'Note'));
     put('why', t(ready ? 'privacy' : 'noIndex'));
-    for (const [key,n] of [['matched',report.matched],['reviewRows',report.review_rows],['ambiguous',report.ambiguous_ids]]) {
+    const missing = report.counts.missing || 0;
+    const totals = partial
+      ? [['requests', report.request_ids], ['errorsFound', report.review_rows - missing], ['withoutReceipt', missing]]
+      : [['matched',report.matched],['reviewRows',report.review_rows],['ambiguous',report.ambiguous_ids]];
+    for (const [key,n] of totals) {
       const cell = document.createElement('div');
       const label = document.createElement('dt'), value = document.createElement('dd');
       label.textContent = t(key);
@@ -639,6 +669,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     for (const item of report.issues) {
       const li = document.createElement('li');
       const label = document.createElement('b'), refs = document.createElement('span');
+      if (partial && item.reason === 'missing') li.classList.add('unconfirmed');
       label.textContent = t(item.reason);
       refs.textContent = [at(item), item.first && at(item.first)].filter(Boolean).join(' / ');
       li.append(label, refs);
@@ -686,7 +717,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   id('run').onclick = async () => {
     const turn = clear(false);
     const files = fields.map(name => id(name).files[0]);
-    if (!files[0] || !files[1]) return invalid('missing_files');
+    if (!files[0] || (!files[1] && !files[2])) return invalid('missing_files');
     if (files.reduce((n, file) => n + (file?.size || 0), 0) > 8*1024*1024) return invalid('too_large');
     busy = true;
     render();
@@ -714,7 +745,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     const href = URL.createObjectURL(new Blob(rows, {type:'application/x-ndjson'}));
     const link = document.createElement('a');
     link.href = href;
-    link.download = (example ? 'example-' : '') + 'receipt-index.jsonl';
+    link.download = (example ? 'example-' : current.report.errors_only ? 'errors-only-' : '') + 'receipt-index.jsonl';
     document.body.append(link);
     link.click();
     link.remove();

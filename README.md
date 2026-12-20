@@ -4,6 +4,8 @@
 
 Select **Try 4 requests**. Request 2 failed. Request 4 has no receipt. Save the line index to see where each result went. To check your own batch, open [receipts.html](receipts.html) locally and pick the requests, output and optional error file. No API key, uploads or retries.
 
+**Only have the error file?** Pick Requests and Errors, leave Output blank, then choose **Check errors only**. The [four-request example](examples/receipts/TRY.md#when-you-only-have-the-error-file) shows why three missing receipts can shrink to one when you add Output.
+
 The browser reads OpenAI Batch style UTF-8 JSONL up to 8 MiB total, 20,000 lines per file and 96 nesting levels. The index leaves out IDs and content. Conflicts block export. Check answer quality separately. Use the Python script below for larger batches.
 
 Two jobs that reuse IDs can look aligned even when you open the wrong results. Before a new submission, [prepare a fresh request file](docs/receipts.md#before-you-submit-a-new-job) with run-specific IDs. Keep it private. It contains the prompts. Leave submitted jobs unchanged.

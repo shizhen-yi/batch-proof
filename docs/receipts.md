@@ -32,7 +32,7 @@ Use Python 3.9+ on local copies of a finished batch. The script never submits re
 python3 tools/reconcile.py REQUESTS OUTPUT [ERRORS] [--ordered NEW_FILE | --review NEW_FILE | --index NEW_FILE]
 ```
 
-Use the files from **one job**. Include its error file if it exists. With no successes, use an empty output file. Matching uses exact `custom_id` strings, including case and spaces. Reusing IDs across jobs can make unrelated responses look like a match.
+Use the files from **one job**. Include its error file if it exists. An empty output file is accepted. If there is no output file, see below. Matching uses exact `custom_id` strings, including case and spaces. Reusing IDs across jobs can make unrelated responses look like a match.
 
 The reader expects UTF-8 JSONL with one object per line. Every object needs a nonblank string `custom_id`. Only receipts may have top-level `response` or `error` keys. The request reader checks these markers to catch misplaced files. It does not validate API request bodies. Results follow the [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch). Each has an explicit error or a response with an integer `status_code`. Other envelopes, including Anthropic Message Batches, need a separate reader. The [small fixtures](../examples/receipts/) omit service parameters and are for local tests only.
 
@@ -46,6 +46,18 @@ The reader expects UTF-8 JSONL with one object per line. Every object needs a no
 A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The first 24 diagnostics use one-based line numbers. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
 
 `receipts_only` means the script checks delivery and selected explicit failure signals. These include status 0, non-2xx responses, errors, incomplete status, length limits, filtering and refusals in common choices or output parts. It checks every choice. It does not validate all provider schemas or decide whether a model gave a correct or useful answer. An unfamiliar body can pass. The browser's [source-row check](engine.md) is a separate exercise.
+
+### Only an error file is available
+
+In the browser, choose **Requests** and **Errors**, leave **Output** unselected and choose **Check errors only**. The index download is named `errors-only-receipt-index.jsonl`. Adding Output clears that result. Check again to see the full set.
+
+```sh
+python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index errors-only.jsonl
+```
+
+The CLI accepts one nonempty error file and an optional `--index`. It marks the report `"errors_only": true`. A valid partial check returns `review` (exit 1), even if every request has a recorded error. Missing means there is no matching entry in the error file. Check the output file and the final job status before retrying. The [four-request example](../examples/receipts/TRY.md#when-you-only-have-the-error-file) demonstrates the difference.
+
+Duplicates, unknown IDs or misplaced successes block export. An empty error file by itself returns `empty_errors` (exit 2). This mode cannot write ordered output or a raw review file. For those exports, provide the output file as usual.
 
 ### Read the line index
 
@@ -79,6 +91,14 @@ python3 tools/reconcile.py requests.jsonl --prepare run-a.jsonl
 若决定提交，请使用并保存这一份 `run-a.jsonl`。核对时把它作为 `--index` 的请求文件，按 `request_line` 回到未改动的原始文件查旧编号。下一批仍从原件生成。已经提交的任务切勿改号。需要保留原编号的流程请跳过这一步，另核对服务商的批次和文件记录。独立编号只能减少误混，不能证明回执来源。
 
 在本地打开 [receipts.html](../receipts.html)，切到中文，选择同一批任务的文件，点“核对回执”。最多显示 24 个问题。无冲突时可导出完整行号表，格式与 `--index` 相同。更换文件、打开示例或清空后，旧索引会失效。浏览器版合计限 8 MiB，每份文件限 2 万行，最多嵌套 96 层。更大的批次、按顺序整理的原始回执和复查请求请用命令行处理。
+
+只有错误回执时，选择请求和错误文件，结果文件留空，点“只核对错误回执”。下载的索引名为 `errors-only-receipt-index.jsonl`。补上结果文件后旧索引会清空，请重新核对。
+
+```sh
+python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index errors-only.jsonl
+```
+
+命令行只传一份非空错误文件，可选 `--index`。报告中的 `"errors_only": true` 表明只查了错误回执。正常核对后仍为 `review`，退出码 1。缺少回执只说明错误文件里没有这条记录，重试前先查结果文件和任务最终状态。遇到重复、意外编号或放错位置的成功回执时禁止导出。错误文件为空则报 `empty_errors`，退出码 2。需要按顺序导出结果或复查原文时，请提供结果文件。
 
 用 Python 3.9 或更高版本，在本地检查同一批任务的请求、结果和错误文件。脚本不联网，不重发任务。用法和参数顺序见页首。[运行示例](../README.zh-CN.md)
 

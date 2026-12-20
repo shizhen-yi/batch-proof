@@ -48,6 +48,68 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(proc.returncode, code, proc.stdout)
         return json.loads(proc.stdout)
 
+    def error_only(self, rows, *extra):
+        (self.cwd / "requests").write_bytes(encode([req("private-a"), req("private-b")]))
+        (self.cwd / "errors").write_bytes(encode(rows))
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(CLI), "requests", "--errors-only", "errors", *extra],
+            cwd=self.cwd, capture_output=True, timeout=10,
+        )
+
+    def test_errors_only_keeps_error_line_and_does_not_guess_the_rest(self):
+        proc = self.error_only([fail("private-b")], "--index", self.dest.name)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertFalse(proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertIs(report["errors_only"], True)
+        self.assertEqual(report["status"], "review")
+        self.assertEqual(report["counts"], {"error": 1, "missing": 1})
+        self.assertEqual(report["written"], 2)
+        self.assertNotIn(b"private", proc.stdout + self.dest.read_bytes())
+        index = [json.loads(line) for line in self.dest.read_bytes().splitlines()]
+        self.assertEqual(index, [
+            {"request_line": 1, "receipt_source": None, "receipt_line": None, "status": "missing"},
+            {"request_line": 2, "receipt_source": "errors", "receipt_line": 1, "status": "error"},
+        ])
+
+    def test_errors_only_reorders_failures_but_never_reports_aligned(self):
+        proc = self.error_only([ok("private-b", code=429), fail("private-a")],
+                               "--index", self.dest.name)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual((report["status"], report["matched"]), ("review", 0))
+        self.assertEqual(report["counts"], {"error": 1, "http_failure": 1})
+        index = [json.loads(line) for line in self.dest.read_bytes().splitlines()]
+        self.assertEqual([r["receipt_line"] for r in index], [2, 1])
+
+    def test_errors_only_blocks_misplaced_success_foreign_and_duplicate_receipts(self):
+        for rows, reason in [([ok("private-b")], "unexpected_success_in_errors"),
+                             ([fail("private-c")], "unexpected"),
+                             ([fail("private-b")] * 2, "duplicate_receipt")]:
+            with self.subTest(reason=reason):
+                proc = self.error_only(rows, "--index", self.dest.name)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "conflict")
+                self.assertIn(reason, report["counts"])
+                self.assertFalse(self.dest.exists())
+
+    def test_errors_only_empty_errors_cannot_produce_an_index(self):
+        proc = self.error_only([], "--index", self.dest.name)
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(json.loads(proc.stdout)["error"], "empty_errors")
+        self.assertFalse(self.dest.exists())
+
+    def test_errors_only_refuses_conflicting_inputs_and_raw_exports(self):
+        for extra in [("output",), ("--errors-only", "other"),
+                      ("--prepare", self.dest.name), ("--ordered", self.dest.name),
+                      ("--review", self.dest.name)]:
+            with self.subTest(extra=extra):
+                proc = self.error_only([fail("private-a")], *extra)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn(b"--errors-only", proc.stderr)
+                self.assertFalse(self.dest.exists())
+
     def test_reordered_and_lossless(self):
         a, b = req("private-A"), req("private-B")
         raw = encode([ok("private-B"), ok("private-A", {"n": 98765432109876543210987654})])

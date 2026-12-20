@@ -227,6 +227,10 @@ def reconcile(args):
             else:
                 results[key] = (source, line, reason, raw if args.ordered else None)
 
+    errors_only = args.output is None and args.errors is not None
+    if errors_only and not results:
+        raise Invalid("empty_errors", "errors")
+
     matched = 0
     review = []
     for key, (line, raw) in requests.items():
@@ -262,6 +266,8 @@ def reconcile(args):
               "matched": matched, "ambiguous_ids": len(ambiguous),
               "review_rows": len(review), "written": written, "counts": dict(counts),
               "issues": notes, "issues_omitted": sum(counts.values()) - len(notes)}
+    if errors_only:
+        report["errors_only"] = True
     return report, int(not clean)
 
 
@@ -274,6 +280,9 @@ def main():
     parser.add_argument("requests", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     parser.add_argument("errors", nargs="?", type=Path)
+    parser.add_argument("--errors-only", type=Path, action="append", metavar="FILE",
+                        help="Check requests against just the error file. Missing lines may "
+                             "have output elsewhere. Use alone or with --index.")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--ordered", type=Path, help="Write aligned responses in request order")
     group.add_argument("--review", type=Path, help="Write original requests needing manual review")
@@ -283,10 +292,15 @@ def main():
                        help="Write a new file with run-specific IDs before submission. "
                             "Includes original prompts. Never use on an existing job.")
     args = parser.parse_args()
-    if args.prepare and args.output:
+    if args.errors_only:
+        if (len(args.errors_only) != 1 or args.output or args.errors or
+                args.prepare or args.review or args.ordered):
+            parser.error("--errors-only expects one error file and supports only --index")
+        args.errors = args.errors_only[0]
+    elif args.prepare and args.output:
         parser.error("--prepare takes only the original unsent requests and a new destination")
-    if not args.prepare and not args.output:
-        parser.error("provide the output file, or use --prepare for an unsent request file")
+    elif not args.prepare and not args.output:
+        parser.error("provide output, --errors-only FILE or --prepare for unsent requests")
     try:
         if args.prepare:
             report, code = prepare(args.requests, args.prepare)

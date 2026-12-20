@@ -39,7 +39,7 @@ def jsonl(rows, *, ensure_ascii=True):
 def case(name, requests, output=b"", errors=None):
     if not isinstance(requests, bytes):
         requests = jsonl(requests)
-    if not isinstance(output, bytes):
+    if output is not None and not isinstance(output, bytes):
         output = jsonl(output)
     if errors is not None and not isinstance(errors, bytes):
         errors = jsonl(errors)
@@ -104,6 +104,17 @@ def cases():
     out.append(case("unexpected_success_in_errors", [request("a")], [], [row("a")]))
     out.append(case("deep_utf8_bytes", jsonl([request("深"), request("é")], ensure_ascii=False),
                     jsonl([row("é"), row("深")], ensure_ascii=False), []))
+    req = [request("a"), request("b")]
+    err = row("b", error_marker=True)
+    out.extend([
+        case("errors_only_partial", req, None, [err]),
+        case("errors_only_reordered", req, None, [err, row("a", status=429)]),
+        case("errors_only_success", req, None, [row("a")]),
+        case("errors_only_foreign", req, None, [row("c", error_marker=True)]),
+        case("errors_only_duplicate", req, None, [err, err]),
+        case("errors_only_empty", req, None, []),
+        case("errors_only_invalid", req, None, b"invalid"),
+    ])
     return out
 
 
@@ -124,7 +135,10 @@ def python_result(module, item):
         err = d / "errors.jsonl"
         index = d / "index.jsonl"
         req.write_bytes(item["requests"])
-        out.write_bytes(item["output"])
+        if item["output"] is not None:
+            out.write_bytes(item["output"])
+        else:
+            out = None
         if item["errors"] is not None:
             err.write_bytes(item["errors"])
         args = type("Args", (), {"requests": req, "output": out,
@@ -155,7 +169,8 @@ const api = sandbox.BatchReceipts || sandbox.globalThis.BatchReceipts;
 if (!api || typeof api.reconcile !== 'function') throw new Error('BatchReceipts.reconcile missing');
 const bytes = (x) => Uint8Array.from(Buffer.from(x, 'base64'));
 const results = input.files.map(files => {
-  const args = { requests: bytes(files.requests), output: bytes(files.output) };
+  const args = { requests: bytes(files.requests) };
+  if (files.output !== null) args.output = bytes(files.output);
   if (files.errors !== null) args.errors = bytes(files.errors);
   return api.reconcile(args);
 });
@@ -174,7 +189,8 @@ class BrowserReceipts(unittest.TestCase):
         names = {x["name"] for x in self.all_cases}
         for required in ("reordered_normal", "unicode_and_spaces", "duplicate_request",
                          "cross_file_duplicate", "invalid_request_utf8", "numeric_id",
-                         "unexpected_success_in_errors", "deep_utf8_bytes"):
+                         "unexpected_success_in_errors", "deep_utf8_bytes", "errors_only_partial",
+                         "errors_only_reordered", "errors_only_success", "errors_only_empty"):
             self.assertIn(required, names)
 
     def test_python_index_contract_and_secrecy(self):
