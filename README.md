@@ -14,9 +14,9 @@ Only request 2 appears in the error file. Open **Which request would you check n
 
 ## Why did chat return two scores?
 
-[Watch the 10-second replay (MP4)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4). Keep `results.jsonl` and switch from `chat.jsonl` to `score.jsonl`. Watch the export button and the row numbers. The caption names the sample files.
+**[Watch the 10-second replay and try the swap](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.html)**. The sample files are ready in your browser. Keep `results.jsonl` and switch from `chat.jsonl` to `score.jsonl`. Watch the export button and the row numbers. [MP4 only](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
 
-[![Export blocked. Two chat requests were paired with two scores. Watch the 10-second file check.](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
+[![Export blocked. Two chat requests were paired with two scores. Watch the 10-second file check.](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.html)
 
 [Try the same output with two request files](examples/receipts/TRY.md#two-ids-match-but-both-replies-are-scores). [See which operation types are checked](docs/receipts.md#when-chat-requests-meet-scores).
 

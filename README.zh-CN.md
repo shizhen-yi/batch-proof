@@ -14,9 +14,9 @@ OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` �
 
 ## 聊天请求为什么收到了两个分数？
 
-[看 10 秒英文实录（MP4）](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)。保留 `results.jsonl`，把请求文件从 `chat.jsonl` 换成 `score.jsonl`，再看导出按钮和回执行号。顶部字幕标出虚构样例的文件名。
+**[看 10 秒实录，动手换一次请求文件](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.html?lang=zh)**。网页已备好虚构样例。保留 `results.jsonl`，把 `chat.jsonl` 换成 `score.jsonl`，看导出按钮和行号怎么变。[只看英文视频（MP4）](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
 
-[![批量核对器拦住了两条回执。请求是聊天，结果却是分数。点击观看 10 秒英文实录。](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
+[![批量核对器拦住了两条回执。请求是聊天，结果却是分数。点击观看 10 秒英文实录。](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.html?lang=zh)
 
 [用同一份结果试试两份请求](examples/receipts/TRY.md#两个编号都对为什么拿到了分数)。[查看能识别的类型](docs/receipts.md#聊天请求配上了评分结果)。
 
