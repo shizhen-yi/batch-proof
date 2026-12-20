@@ -1,6 +1,6 @@
 # Batch Proof · 批量回执核对与展签校对
 
-[English](README.md) · [核对自己的文件](#核对自己的文件) · [Python 命令行](#python-命令行) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh)
+[English](README.md) · [10 秒实录](#聊天请求为什么收到了两个分数) · [核对自己的文件](#核对自己的文件) · [Python 命令行](#python-命令行) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh)
 
 OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` 把结果和错误逐条对应到原始 JSONL 请求。答案质量需要另行判断。
 
@@ -11,6 +11,14 @@ OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` �
 错误文件里只有第 2 条。展开「你会先查哪条请求？」选一个行号，点「加上示例结果文件」后再选一次。你的选择变了吗？[在 Hugging Face 留下行号和理由](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1)。回复公开可见，请只谈示例。
 
 **拿错文件，分数怎么没变？** 用同一份模拟答案核对 Global-MMLU 英法开发集，285 道题里，两边都答对了 73 道。[在线试试](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu&lang=zh)，先选「全部选 B」，再勾选「每批请求单独编号」。[用原题号复现](docs/global-mmlu.md#中文)。
+
+## 聊天请求为什么收到了两个分数？
+
+[看 10 秒英文实录（MP4）](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)。保留 `results.jsonl`，把请求文件从 `chat.jsonl` 换成 `score.jsonl`，再看导出按钮和回执行号。顶部字幕标出虚构样例的文件名。
+
+[![批量核对器拦住了两条回执。请求是聊天，结果却是分数。点击观看 10 秒英文实录。](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
+
+[用同一份结果试试两份请求](examples/receipts/TRY.md#两个编号都对为什么拿到了分数)。[查看能识别的类型](docs/receipts.md#聊天请求配上了评分结果)。
 
 ## 核对自己的文件
 
@@ -60,8 +68,6 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 ## 编号对上了，文件却拿错了
 
 **编号都对，为什么把退款认成了发票？** [试试这两条请求](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared&lang=zh)。生成编号后，两行请求被调换了。点“换回示例原文件”，退款回执仍然先到，行号表却能正确指回发票。无需上传文件或填写密钥。
-
-**聊天请求为什么收到了两个分数？** [用同一份结果试试两份请求](examples/receipts/TRY.md#两个编号都对为什么拿到了分数)。[查看能识别的类型](docs/receipts.md#聊天请求配上了评分结果)。
 
 **检查文件类型。** 如果把 `{"custom_id":"r1","result":{"type":"expired"}}` 放进请求文件，网页会标出行号，命令行会返回 `receipt_in_requests`。换回提交时的请求清单再核对。[查看拦截规则](docs/receipts.md#中文)
 

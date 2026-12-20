@@ -1,6 +1,6 @@
 # Batch Proof
 
-[中文](README.zh-CN.md) · [Check your own files](#your-files) · [Python CLI](#python-cli) · [Check a source row](https://shizhen-yi.github.io/shizhen-yi/batch-proof/)
+[中文](README.zh-CN.md) · [10-second demo](#why-did-chat-return-two-scores) · [Check your own files](#your-files) · [Python CLI](#python-cli) · [Check a source row](https://shizhen-yi.github.io/shizhen-yi/batch-proof/)
 
 Match OpenAI Batch API results and errors to the original JSONL requests by `custom_id`, even when results arrive out of order. Batch Proof runs locally. Check answer quality separately.
 
@@ -11,6 +11,14 @@ Match OpenAI Batch API results and errors to the original JSONL requests by `cus
 Only request 2 appears in the error file. Open **Which request would you check next?** and pick a row. Select **Add sample output** and pick again. Did your choice change? [Share a row number and why](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1) on Hugging Face. Replies are public. Stick to the sample.
 
 **Wrong file, same score.** One simulated answer file scored 73/285 on both the English and French Global-MMLU dev sets. [Try the swap in your browser](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu). Pick **Always B**, then **Use separate IDs for each job**. [Reproduce with the original IDs](docs/global-mmlu.md).
+
+## Why did chat return two scores?
+
+[Watch the 10-second replay (MP4)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4). Keep `results.jsonl` and switch from `chat.jsonl` to `score.jsonl`. Watch the export button and the row numbers. The caption names the sample files.
+
+[![Export blocked. Two chat requests were paired with two scores. Watch the 10-second file check.](docs/chat-or-scores.png)](https://shizhen-yi.github.io/shizhen-yi/batch-proof/chat-or-scores.mp4)
+
+[Try the same output with two request files](examples/receipts/TRY.md#two-ids-match-but-both-replies-are-scores). [See which operation types are checked](docs/receipts.md#when-chat-requests-meet-scores).
 
 ## Your files
 
@@ -60,8 +68,6 @@ The same two IDs can hide a missing attachment. [Compare two fictional drafts](e
 ## When the IDs match but the files are wrong
 
 **Every ID matches. Why is a refund showing up as an invoice?** [Try the two-row example](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=prepared). The request lines were flipped after `--prepare`. Choose **Use the original example file**. The refund receipt still comes first, but the index now points to the right invoice. No upload or API key needed.
-
-**Both IDs match. Why did chat return two scores?** [Try the same output with two request files](examples/receipts/TRY.md#two-ids-match-but-both-replies-are-scores). [See which operation types are checked](docs/receipts.md#when-chat-requests-meet-scores).
 
 **Check which file you selected.** A row like `{"custom_id":"r1","result":{"type":"expired"}}` in Requests is a receipt. The browser points to its line and the CLI returns `receipt_in_requests`. Select the original requests for that job and check again. [See which rows are flagged](docs/receipts.md#check-files-with-python).
 
