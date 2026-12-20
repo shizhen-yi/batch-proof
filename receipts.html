@@ -117,6 +117,9 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
 #rowNote{margin:10px 0 0;border:0;border-top:1px dashed var(--rule)}
 #rowNote summary{color:var(--dark);font-size:15px;line-height:1.5}
 #rowNote p{margin:0 0 8px}
+#noteStage{font-size:15px;font-weight:600}
+#noteOther{font-size:14px;color:var(--dark)}
+#noteOther:empty{display:none}
 #noteLines{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 #noteLines button{margin-top:4px;padding:6px 0;font:600 16px var(--mono)}
 #noteLines button[aria-pressed=true]{background:var(--dark);color:white;text-decoration:underline;text-underline-offset:4px}
@@ -192,12 +195,14 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
           <details id="rowNote">
             <summary id="trialLink" data-text="trial"></summary>
             <p id="noteHint" class="fine" data-text="noteHint"></p>
-            <div id="noteLines" role="group" aria-labelledby="trialLink" aria-describedby="noteHint">
+            <p id="noteStage"></p>
+            <div id="noteLines" role="group" aria-labelledby="trialLink noteStage" aria-describedby="noteHint noteOther">
               <button type="button" aria-pressed="false">1</button>
               <button type="button" aria-pressed="false">2</button>
               <button type="button" aria-pressed="false">3</button>
               <button type="button" aria-pressed="false">4</button>
             </div>
+            <p id="noteOther"></p>
             <label for="noteReason" data-text="noteAsk"></label>
             <textarea id="noteReason" rows="3" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="noteHint"></textarea>
             <div class="noteActions">
@@ -672,7 +677,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     afterOutput: ['Output arrived in reverse order. Request 2 failed. Only 4 has no receipt here. Check job status before any retry.', '结果顺序颠倒了。第 2 条失败，只有第 4 条仍缺回执。重试前请另查任务状态。'],
     trial: ['Which request would you check next?', '你会先查哪条请求？'],
     noteHint: ['Pick a sample line or write a note. Only use fictional details. Leave out IDs, keys and real data.', '选一个示例行号，或写下你的观察。只用虚构例子，别填真实数据、编号或密钥。'],
-    noteAsk: ['Why that line? What was unclear?', '为什么选这行？哪里没看懂？'],
+    noteAsk: ['What stood out or changed? (optional)', '哪里有疑问，或改变了判断？（选填）'],
     notePreview: ['Preview note', '预览草稿'],
     noteDiscard: ['Clear', '清空'],
     noteReview: ['Local draft', '本地草稿'],
@@ -681,7 +686,10 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     noteCopied: ['Copied. Nothing posted.', '已复制，尚未发布。'],
     noteManual: ['Select the draft above and copy it manually.', '请选中上面的草稿，手动复制。'],
     noteTitle: ['Batch Proof · Four sample requests', 'Batch Proof · 四条示例请求'],
-    noteLine: ['I would check request ', '我会先查第 '],
+    errorsPick: ['Errors only', '只看错误文件'],
+    bothPick: ['Errors + Output', '加上结果文件后'],
+    pickNext: [' · Pick one request', ' · 选一条先查'],
+    noteLine: [' · I’d check request ', ' · 我会先查第 '],
     onlyTag: ['Errors only', '仅错误回执'],
     noOutput: ['Not selected', '未选择'],
     coverage: ['No output file selected. A missing receipt may be in a separate output file.', '未选结果文件。没有错误回执的请求，可能在结果文件里有记录。'],
@@ -749,30 +757,40 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   const count = n => n.toLocaleString(zh ? 'zh-CN' : 'en-US');
   const at = row => row.source && fields.includes(row.source)
     ? t(row.source) + (row.line ? ' · ' + count(row.line) : '') : '';
-  // A sample note can only contain a reader's line choice and typed observation.
+  // A sample note can only contain the reader's choices and typed observation.
   // Keep both out of URLs, the receipt index and persistent browser storage.
   const lineChoices = [...id('noteLines').querySelectorAll('button')];
   const reason = id('noteReason');
-  let chosenLine = 0, noteRevision = 0;
+  const picks = { errorsPick: 0, bothPick: 0 };
+  let noteRevision = 0;
+  const phase = () => example === 'gap' ? 'errorsPick' : 'bothPick';
+  const hasPick = () => picks.errorsPick || picks.bothPick;
+  function pickText(key) {
+    return picks[key] ? t(key) + t('noteLine') + picks[key] + (zh ? ' 条请求。' : '.') : '';
+  }
   function refreshNote() {
     noteRevision++;
     id('noteReview').hidden = true;
     put('noteDraft', '');
     put('noteNotice', '');
+    const active = phase();
+    put('noteStage', t(active) + t('pickNext'));
+    put('noteOther', pickText(active === 'errorsPick' ? 'bothPick' : 'errorsPick'));
     lineChoices.forEach((button, i) => {
-      button.setAttribute('aria-pressed', String(i + 1 === chosenLine));
+      button.setAttribute('aria-pressed', String(i + 1 === picks[active]));
     });
-    id('notePreview').disabled = !chosenLine && !reason.value.trim();
-    id('noteDiscard').disabled = !chosenLine && !reason.value;
+    id('notePreview').disabled = !hasPick() && !reason.value.trim();
+    id('noteDiscard').disabled = !hasPick() && !reason.value;
   }
   function discardNote() {
     reason.value = '';
-    chosenLine = 0;
+    picks.errorsPick = picks.bothPick = 0;
     refreshNote();
   }
   lineChoices.forEach((button, i) => {
     button.onclick = () => {
-      chosenLine = chosenLine === i + 1 ? 0 : i + 1;
+      const key = phase();
+      picks[key] = picks[key] === i + 1 ? 0 : i + 1;
       refreshNote();
     };
   });
@@ -782,10 +800,10 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     reason.focus();
   };
   id('notePreview').onclick = () => {
-    if (id('sampleAction').hidden || (!chosenLine && !reason.value.trim())) return;
+    if (id('sampleAction').hidden || (!hasPick() && !reason.value.trim())) return;
     refreshNote();
-    const line = chosenLine ? t('noteLine') + chosenLine + (zh ? ' 条请求。' : '.') : '';
-    put('noteDraft', [t('noteTitle'), line, reason.value.trim()].filter(Boolean).join('\n'));
+    const lines = [t('noteTitle'), pickText('errorsPick'), pickText('bothPick'), reason.value.trim()];
+    put('noteDraft', lines.filter(Boolean).join('\n'));
     id('noteReview').hidden = false;
     id('noteDraft').focus({preventScroll:true});
     id('noteReview').scrollIntoView({block:'nearest'});
@@ -885,6 +903,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         id('receiptRows').append(tr);
       }
       if (trial) {
+        refreshNote();
         put('samplePrompt', t(report.errors_only ? 'beforeOutput' : 'afterOutput'));
         put('toggleOutput', t(report.errors_only ? 'addOutput' : 'hideOutput'));
       }
@@ -960,7 +979,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     return false;
   }
 
-  id('lang').onclick = () => { zh = !zh; refreshNote(); render(); };
+  id('lang').onclick = () => { zh = !zh; render(); };
   id('reset').onclick = () => clear(true);
   for (const name of fields) id(name).onchange = () => clear(false);
   for (const key of Object.keys(examples)) {
