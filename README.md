@@ -158,3 +158,7 @@ node tests/messages.cjs ../Batch-Proof.html
 ```
 
 [Share a trial](https://shizhen-yi.github.io/shizhen-yi/feedback/?project=P07&lang=en). Which step surprised you? Use fictional examples only.
+
+## License
+
+The original code in Batch Proof is available under the [MIT License](LICENSE). Third-party materials and datasets retain their original terms.
