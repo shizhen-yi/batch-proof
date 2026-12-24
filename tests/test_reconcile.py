@@ -277,6 +277,21 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(r["issues_omitted"], 76)
         self.assertEqual(r["counts"]["missing"], 100)
 
+    def test_truncated_diagnostics_prioritize_unexpected_ids(self):
+        requests = [req(str(i)) for i in range(100)]
+        output = []
+        for i in range(24):
+            output.extend([ok(str(i)), ok(str(i))])
+        output.append(ok("unexpected-last"))
+        report = self.run_case(1, requests, output, [], "--index")
+        self.assertEqual(report["counts"], {"duplicate_receipt": 24, "unexpected": 1,
+                                             "missing": 76})
+        self.assertEqual(report["issues_omitted"], 77)
+        self.assertEqual([issue["reason"] for issue in report["issues"][:2]],
+                         ["unexpected", "duplicate_receipt"])
+        self.assertEqual([issue["line"] for issue in report["issues"][:2]], [49, 2])
+        self.assertEqual(len(report["issues"]), 24)
+
 
     def test_result_file_is_not_a_request_manifest(self):
         for record in (ok("a"), fail("a"), {"custom_id": "a", "error": None}):

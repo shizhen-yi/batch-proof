@@ -292,15 +292,23 @@ def reconcile(args):
     requests, results = {}, {}
     ambiguous = set()
     counts = Counter()
-    notes = []
+    unexpected_notes = []
+    other_notes = []
+
+    # Keep the diagnostics bounded, but make provenance failures visible even
+    # when the first 24 notes are ordinary duplicates or missing rows. Only
+    # unexpected IDs are promoted; every other diagnostic keeps encounter
+    # order. The report never includes IDs or payloads, only source/line
+    # pointers.
 
     def note(kind, source, line, first=None):
         counts[kind] += 1
-        if len(notes) < 24:
-            entry = dict(reason=kind, source=source, line=line)
-            if first:
-                entry["first"] = dict(source=first[0], line=first[1])
-            notes.append(entry)
+        entry = dict(reason=kind, source=source, line=line)
+        if first:
+            entry["first"] = dict(source=first[0], line=first[1])
+        bucket = unexpected_notes if kind == "unexpected" else other_notes
+        if len(bucket) < 24:
+            bucket.append(entry)
 
     # A prepared request line is also a pointer into the untouched source.
     # Only receipts can be shuffled freely. Ordinary IDs have no such contract.
@@ -374,12 +382,14 @@ def reconcile(args):
         new_file(args.index, index_rows(requests, results))
         written = len(requests)
 
+    notes = (unexpected_notes + other_notes)[:24]
     report = {"scope": "receipts_only",
               "status": "aligned" if clean else "conflict" if conflicts else "review",
               "request_ids": len(requests), "receipt_ids": len(results),
               "matched": matched, "ambiguous_ids": len(ambiguous),
               "review_rows": len(review), "written": written, "counts": dict(counts),
-              "issues": notes, "issues_omitted": sum(counts.values()) - len(notes)}
+              "issues": notes,
+              "issues_omitted": sum(counts.values()) - len(notes)}
     if errors_only:
         report["errors_only"] = True
     return report, int(not clean)
