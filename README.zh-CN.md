@@ -1,6 +1,6 @@
 # Batch Proof · 批量回执核对与展签校对
 
-[English](README.md) · [10 秒实录](#聊天请求为什么收到了两个分数) · [核对自己的文件](#核对自己的文件) · [Python 命令行](#python-命令行) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh)
+[English](README.md) · [10 秒实录](#聊天请求为什么收到了两个分数) · [核对自己的文件](#核对自己的文件) · [试跑两条评测日志](https://shizhen-yi.github.io/shizhen-yi/batch-proof/space/?lang=zh) · [Python 命令行](#python-命令行) · [试做展签校对](https://shizhen-yi.github.io/shizhen-yi/batch-proof/?lang=zh)
 
 OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` 把结果和错误逐条对应到原始 JSONL 请求。答案质量需要另行判断。
 
@@ -69,7 +69,9 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 
 ### 285 个提示词哈希都一样，输入也一样吗？
 
-只删掉选项前的一个空格，1,140 个选项全变了。用 [lm-eval 实验](docs/replay-delimiter.md#中文)复现，或先在本地运行下面的小样例。它按题号核对完整参数，会找到 1 处变化，退出码为 **1**。
+只删掉选项前的一个空格，1,140 个选项全变了。**[用两条虚构日志试跑 Python](https://shizhen-yi.github.io/shizhen-yi/batch-proof/space/?lang=zh)**。先按默认设置运行，再只取消「删掉 B 前的空格」。两行仍然倒着排，结果有什么变化？复制结果，加一句你的观察，就能回到原帖讨论。
+
+[复现全部 285 题](docs/replay-delimiter.md#中文)，或用下方命令[在本地比较](docs/arguments-compare.md#中文)。小样例里有一处变化，预期退出码为 **1**。
 
 ```sh
 python3 tools/compare_arguments.py examples/arguments/expected.jsonl examples/arguments/candidate.jsonl

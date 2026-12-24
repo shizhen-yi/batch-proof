@@ -1,6 +1,6 @@
 # Batch Proof
 
-[中文](README.zh-CN.md) · [10-second demo](#why-did-chat-return-two-scores) · [Check your own files](#your-files) · [Python CLI](#python-cli) · [Check a source row](https://shizhen-yi.github.io/shizhen-yi/batch-proof/)
+[中文](README.zh-CN.md) · [10-second demo](#why-did-chat-return-two-scores) · [Check your own files](#your-files) · [Try two eval logs](https://shizhen-yi.github.io/shizhen-yi/batch-proof/space/) · [Python CLI](#python-cli) · [Check a source row](https://shizhen-yi.github.io/shizhen-yi/batch-proof/)
 
 Match OpenAI Batch API results and errors to the original JSONL requests by `custom_id`, even when results arrive out of order. Batch Proof runs locally. Check answer quality separately.
 
@@ -69,7 +69,9 @@ The same two IDs can hide a missing attachment. [Compare two fictional drafts](e
 
 ### All 285 prompt hashes matched. Did the inputs?
 
-Removing one leading space changed all 1,140 choices. [Replay the lm-eval experiment](docs/replay-delimiter.md) or try the small fixture below. The [argument checker](docs/arguments-compare.md) matches rows by sample ID and reports one change in this fixture, exiting **1**.
+Removing one leading space changed all 1,140 choices. **[Run Python on two fictional logs](https://shizhen-yi.github.io/shizhen-yi/batch-proof/space/)**. Try the defaults, then uncheck only **Remove the space before B**. The rows are still reversed. What changed in the report? Copy the result and add an observation in the original discussion.
+
+[Replay all 285 questions](docs/replay-delimiter.md) or use the [local checker](docs/arguments-compare.md) below. The small fixture has one change and exits **1**.
 
 ```sh
 python3 tools/compare_arguments.py examples/arguments/expected.jsonl examples/arguments/candidate.jsonl
