@@ -54,17 +54,9 @@ def _path(row: dict[str, Any], path: str, source: str, line: int) -> Any:
 
 
 def _indexed_names(value: dict[str, Any], prefix: str) -> list[str] | None:
-    suffixes = []
-    for name in value:
-        if not isinstance(name, str) or not name.startswith(prefix):
-            return None
-        suffix = name[len(prefix):]
-        if not suffix.isdigit():
-            return None
-        suffixes.append(int(suffix))
-    if set(suffixes) != set(range(len(suffixes))):
-        return None
-    return [f"{prefix}{i}" for i in range(len(suffixes))]
+    # Numeric order is explicit. Reject gaps, padded numbers and non-ASCII aliases.
+    expected = [f"{prefix}{i}" for i in range(len(value))]
+    return expected if all(name in value for name in expected) else None
 
 
 def _argument_value(value: Any, source: str, line: int) -> Any:
@@ -109,7 +101,7 @@ def _equal(left: Any, right: Any) -> bool:
 
 
 def records(path: Path, source: str, id_path: str, args_path: str,
-            hash_path: str | None) -> Iterator[tuple[str, int, Any, Any, bool]]:
+            hash_path: str | None) -> Iterator[tuple[str, int, Any, Any]]:
     try:
         stream = path.open("rb")
     except OSError:
@@ -128,7 +120,7 @@ def records(path: Path, source: str, id_path: str, args_path: str,
                 raise Invalid("invalid_id", source, line)
             arguments = _argument_value(_path(row, args_path, source, line), source, line)
             digest = _path(row, hash_path, source, line) if hash_path else None
-            yield key, line, arguments, digest, bool(hash_path)
+            yield key, line, arguments, digest
 
 
 def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
@@ -148,7 +140,7 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
 
     expected: dict[str, tuple[int, Any, Any]] = {}
     expected_rows = 0
-    for key, line, arguments, digest, _ in records(expected_path, "expected", id_path,
+    for key, line, arguments, digest in records(expected_path, "expected", id_path,
                                                     args_path, hash_path):
         expected_rows = line
         if key in expected:
@@ -162,7 +154,7 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
 
     candidate: dict[str, tuple[int, Any, Any]] = {}
     candidate_rows = 0
-    for key, line, arguments, digest, _ in records(candidate_path, "candidate", id_path,
+    for key, line, arguments, digest in records(candidate_path, "candidate", id_path,
                                                     args_path, hash_path):
         candidate_rows = line
         if key in candidate:
@@ -182,8 +174,12 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
             continue
         candidate_line, candidate_arguments, candidate_digest = candidate.pop(key)
         matched += 1
-        if not _equal(arguments, candidate_arguments):
-            same_hash = bool(hash_path and isinstance(digest, str) and
+        try:
+            same = _equal(arguments, candidate_arguments)
+        except RecursionError:
+            raise Invalid("arguments_too_deep", "candidate", candidate_line) from None
+        if not same:
+            same_hash = bool(hash_path and isinstance(digest, str) and digest.strip() and
                              isinstance(candidate_digest, str) and digest == candidate_digest)
             if same_hash:
                 hash_equal_arguments_mismatch += 1
@@ -227,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
         report, code = compare(args.expected, args.candidate, id_path=args.id_path,
                                args_path=args.arguments_path,
                                hash_path=None if args.no_hash else args.hash_path)
+    except OSError:
+        print(json.dumps({"error": "read_failed"}))
+        return 2
     except Invalid as exc:
         print(json.dumps(exc.info, ensure_ascii=False, separators=(",", ":")))
         return 2

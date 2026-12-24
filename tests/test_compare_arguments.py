@@ -118,6 +118,23 @@ class CompareArgumentsTests(unittest.TestCase):
         code, report = self.run_case(encode([row("a", ["x"])]), encode([row("a", bad)]))
         self.assertEqual(report["error"], "invalid_arguments")
 
+    def test_noncanonical_index_is_a_sanitized_error(self):
+        for name in ("gen_args_00", "gen_args_²", "gen_args_０"):
+            bad = {name: {"arg_0": "private"}}
+            code, report = self.run_case(encode([row("a", ["x"])]), encode([row("a", bad)]))
+            self.assertEqual((code, report), (2, {"error": "invalid_arguments",
+                                                  "source": "candidate", "line": 1}))
+
+    def test_preview_limit_does_not_hide_the_mismatch_count(self):
+        a = [row(str(n), [["context", " A"]]) for n in range(30)]
+        b = [row(str(n), [["context", "A"]]) for n in reversed(range(30))]
+        code, report = self.run_case(encode(a), encode(b))
+        self.assertEqual(code, 1)
+        self.assertEqual(report["hash_equal_arguments_mismatch"], 30)
+        self.assertEqual(len(report["issues"]), 24)
+        self.assertEqual(report["issues_omitted"], 6)
+        self.assertEqual(report["issues"][0]["line"], 30)
+
     def test_empty_files_nonfinite_and_bool_number_are_not_aligned(self):
         code, report = self.run_case(b"", encode([row("a", [1])]))
         self.assertEqual((code, report), (2, {"error": "empty_file", "source": "expected"}))

@@ -10,6 +10,8 @@ Match OpenAI Batch API results and errors to the original JSONL requests by `cus
 
 Only request 2 appears in the error file. Open **Which request would you check next?** and pick a row. Select **Add sample output** and pick again. Did your choice change? [Share a row number and why](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1) on Hugging Face. Replies are public. Stick to the sample.
 
+**[Which file would you check first?](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=unexpected)** Requests 2 and 4 have no receipt, yet the error file contains an ID you never sent. Switch error files to see which request is still missing. [Get just the exceptions in SQLite](docs/datasette-exceptions.md).
+
 **Wrong file, same score.** One simulated answer file scored 73/285 on both the English and French Global-MMLU dev sets. [Try the swap in your browser](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu). Pick **Always B**, then **Use separate IDs for each job**. [Reproduce with the original IDs](docs/global-mmlu.md).
 
 ## Why did chat return two scores?
@@ -64,6 +66,14 @@ Compare `four-lines.jsonl` with the browser preview. The index omits file paths,
 ### Check a retry draft before changing IDs
 
 The same two IDs can hide a missing attachment. [Compare two fictional drafts](examples/receipts/TRY.md#did-the-retry-keep-the-attachment) against the original rows you chose. The local `--compare-draft` check points to the changed lines without printing their contents. You decide which requests belong in the retry.
+
+### All 285 prompt hashes matched. Did the inputs?
+
+Removing one leading space changed all 1,140 choices. [Replay the lm-eval experiment](docs/replay-delimiter.md) or try the small fixture below. The [argument checker](docs/arguments-compare.md) matches rows by sample ID and reports one change in this fixture, exiting **1**.
+
+```sh
+python3 tools/compare_arguments.py examples/arguments/expected.jsonl examples/arguments/candidate.jsonl
+```
 
 ## When the IDs match but the files are wrong
 
@@ -142,6 +152,7 @@ For the exhibition example, open `index.html` directly in a current desktop brow
 With Node.js 22 and Python 3.9+ you can check the included data and build the single-file edition.
 
 ```sh
+python3 -I -B -m unittest discover -s tests -p 'test_*.py'
 node --test tests/*.test.cjs
 python3 tools/standalone.py ../Batch-Proof.html
 ```

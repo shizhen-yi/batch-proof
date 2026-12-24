@@ -15,14 +15,14 @@ Use `--no-hash` when no prompt hash exists. The hash is diagnostic only. A
 matching hash with a different ordered list is still `arguments_mismatch`.
 
 Real `lm-eval` 0.4.13 sample logs sanitize the list before writing JSONL. For
-example, `[["ctx", " A"], ["tail"]]` is stored as:
+example, `[["ctx", " A"], ["tail"]]` is saved in the following form.
 
 ```json
 {"gen_args_0":{"arg_0":"ctx","arg_1":" A"},"gen_args_1":{"arg_0":"tail"}}
 ```
 
 The checker accepts this form and compares it as the equivalent ordered list.
-The `gen_args_N` and `arg_N` indexes must be contiguous from zero; empty
+The `gen_args_N` and `arg_N` indexes must be contiguous from zero. Empty
 objects and empty argument lists are rejected as invalid input. Non-finite
 numbers such as `1e999` are also rejected. `bool` and numeric values are
 compared as different JSON types.
@@ -33,11 +33,11 @@ or changed rows. Exit code 2 means an input file or record is invalid. The JSON
 report includes only line numbers, counts, reasons, and whether the prompt hash
 was equal. It never includes IDs, prompts, hashes, or argument values. The
 `hash_equal_arguments_mismatch` field gives the total number of changed
-argument lists whose two prompt hashes were valid strings and equal. With
-`--no-hash`, the per-issue hash field is omitted rather than reported as false.
+argument lists whose two prompt hashes were nonblank strings and equal. With
+`--no-hash`, the per-issue hash field is omitted for each mismatch.
 
 The included fixture deliberately changes a leading space in one argument while
-keeping its prompt hash equal. Run it from the repository root:
+keeping its prompt hash equal. Run it from the repository root.
 
 ```sh
 python3 -I -B tools/compare_arguments.py \
@@ -49,6 +49,12 @@ keep the two files local and decide whether the candidate artifact belongs to
 the same run before grading it. This check compares recorded arguments. It does
 not authenticate who produced the file or judge answer quality.
 
-The default ID shape mirrors `lm-eval`'s logged rows, where the stable ID is
-`doc.sample_id` and the ordered list is `arguments`. A row that uses a different
-schema should name the paths explicitly instead of guessing a field.
+The default ID must be a nonblank string. `matched` counts shared IDs, including
+rows with different arguments. For each ID the first row is used for comparison.
+Duplicate IDs always produce a conflict. Reports show up to 24 issues.
+
+[Run the full 285-question comparison](replay-delimiter.md).
+
+## 中文
+
+按 `doc.sample_id` 对齐两份评测日志，保留参数顺序和每一个空格。上面的小样例有一处变化，预期退出码是 1。报告中 `matched` 只表示能按题号配对的数量。`hash_equal_arguments_mismatch` 表示提示词哈希相同、完整参数却不同的题数。没有哈希字段时可加 `--no-hash`，此时不检查哈希。请勿对外分享含有原始题目和回答的日志。

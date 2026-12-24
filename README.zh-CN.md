@@ -10,6 +10,8 @@ OpenAI Batch API 的结果顺序乱了？Batch Proof 在本地按 `custom_id` �
 
 错误文件里只有第 2 条。展开「你会先查哪条请求？」选一个行号，点「加上示例结果文件」后再选一次。你的选择变了吗？[在 Hugging Face 留下行号和理由](https://huggingface.co/spaces/zackshizhenyi/batch-proof/discussions/1)。回复公开可见，请只谈示例。
 
+**[拿错了错误文件，先查哪一行？](https://shizhen-yi.github.io/shizhen-yi/batch-proof/receipts.html?case=unexpected&lang=zh)** 第 2、4 条都缺回执，错误文件里却多了一个从未提交的编号。点「换回正确的错误文件」，看看还缺哪条。[用 SQLite 只看异常行](docs/datasette-exceptions.md)。
+
 **拿错文件，分数怎么没变？** 用同一份模拟答案核对 Global-MMLU 英法开发集，285 道题里，两边都答对了 73 道。[在线试试](https://zackshizhenyi-batch-proof.static.hf.space/?case=global-mmlu&lang=zh)，先选「全部选 B」，再勾选「每批请求单独编号」。[用原题号复现](docs/global-mmlu.md#中文)。
 
 ## 聊天请求为什么收到了两个分数？
@@ -64,6 +66,14 @@ python3 tools/reconcile.py examples/receipts/partial/requests.jsonl examples/rec
 ### 更换编号前，先核对重试草稿
 
 两条请求的编号都在，展签附件却被漏掉了。[试着核对两份虚构草稿](examples/receipts/TRY.md#中文)。`--compare-draft` 按你选定的原始请求做本地比对，指出改动前后的行号，不打印正文。是否重试由你判断。
+
+### 285 个提示词哈希都一样，输入也一样吗？
+
+只删掉选项前的一个空格，1,140 个选项全变了。用 [lm-eval 实验](docs/replay-delimiter.md#中文)复现，或先在本地运行下面的小样例。它按题号核对完整参数，会找到 1 处变化，退出码为 **1**。
+
+```sh
+python3 tools/compare_arguments.py examples/arguments/expected.jsonl examples/arguments/candidate.jsonl
+```
 
 ## 编号对上了，文件却拿错了
 
