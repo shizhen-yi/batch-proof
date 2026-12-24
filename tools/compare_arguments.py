@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -36,6 +37,13 @@ def _constant(_value: str) -> None:
     raise ValueError("non-standard JSON constant")
 
 
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite JSON number")
+    return number
+
+
 def _path(row: dict[str, Any], path: str, source: str, line: int) -> Any:
     value: Any = row
     for part in path.split("."):
@@ -43,6 +51,61 @@ def _path(row: dict[str, Any], path: str, source: str, line: int) -> Any:
             raise Invalid("missing_field", source, line)
         value = value[part]
     return value
+
+
+def _indexed_names(value: dict[str, Any], prefix: str) -> list[str] | None:
+    suffixes = []
+    for name in value:
+        if not isinstance(name, str) or not name.startswith(prefix):
+            return None
+        suffix = name[len(prefix):]
+        if not suffix.isdigit():
+            return None
+        suffixes.append(int(suffix))
+    if set(suffixes) != set(range(len(suffixes))):
+        return None
+    return [f"{prefix}{i}" for i in range(len(suffixes))]
+
+
+def _argument_value(value: Any, source: str, line: int) -> Any:
+    """Normalize lm-eval's sanitized argument object to the original list."""
+    if isinstance(value, dict):
+        if not value:
+            raise Invalid("invalid_arguments", source, line)
+        expected = _indexed_names(value, "gen_args_")
+        if expected is None:
+            raise Invalid("invalid_arguments", source, line)
+        result = []
+        for name in expected:
+            item = value[name]
+            if not isinstance(item, dict) or not item:
+                raise Invalid("invalid_arguments", source, line)
+            arg_expected = _indexed_names(item, "arg_")
+            if arg_expected is None:
+                raise Invalid("invalid_arguments", source, line)
+            result.append([item[arg_name] for arg_name in arg_expected])
+        return result
+    if not isinstance(value, list) or not value:
+        raise Invalid("invalid_arguments", source, line)
+    return value
+
+
+def _equal(left: Any, right: Any) -> bool:
+    """JSON equality that does not treat true as the number 1."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) or isinstance(right, dict):
+        if not isinstance(left, dict) or not isinstance(right, dict):
+            return False
+        return (left.keys() == right.keys() and
+                all(_equal(left[key], right[key]) for key in left))
+    if isinstance(left, list) or isinstance(right, list):
+        return (isinstance(left, list) and isinstance(right, list) and
+                len(left) == len(right) and
+                all(_equal(a, b) for a, b in zip(left, right)))
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    return type(left) is type(right) and left == right
 
 
 def records(path: Path, source: str, id_path: str, args_path: str,
@@ -55,7 +118,7 @@ def records(path: Path, source: str, id_path: str, args_path: str,
         for line, raw in enumerate(stream, 1):
             try:
                 row = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
-                                 parse_constant=_constant)
+                                 parse_constant=_constant, parse_float=_finite_float)
             except (UnicodeDecodeError, ValueError, RecursionError):
                 raise Invalid("invalid_json", source, line) from None
             if not isinstance(row, dict):
@@ -63,9 +126,7 @@ def records(path: Path, source: str, id_path: str, args_path: str,
             key = _path(row, id_path, source, line)
             if not isinstance(key, str) or not key.strip():
                 raise Invalid("invalid_id", source, line)
-            arguments = _path(row, args_path, source, line)
-            if not isinstance(arguments, list):
-                raise Invalid("invalid_arguments", source, line)
+            arguments = _argument_value(_path(row, args_path, source, line), source, line)
             digest = _path(row, hash_path, source, line) if hash_path else None
             yield key, line, arguments, digest, bool(hash_path)
 
@@ -96,6 +157,9 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
         else:
             expected[key] = (line, arguments, digest)
 
+    if not expected:
+        raise Invalid("empty_file", "expected")
+
     candidate: dict[str, tuple[int, Any, Any]] = {}
     candidate_rows = 0
     for key, line, arguments, digest, _ in records(candidate_path, "candidate", id_path,
@@ -107,18 +171,25 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
             continue
         candidate[key] = (line, arguments, digest)
 
+    if not candidate:
+        raise Invalid("empty_file", "candidate")
+
     matched = 0
+    hash_equal_arguments_mismatch = 0
     for key, (line, arguments, digest) in expected.items():
         if key not in candidate:
             issue("missing_id", "expected", line)
             continue
         candidate_line, candidate_arguments, candidate_digest = candidate.pop(key)
         matched += 1
-        if arguments != candidate_arguments:
-            same_hash = bool(hash_path and digest == candidate_digest)
+        if not _equal(arguments, candidate_arguments):
+            same_hash = bool(hash_path and isinstance(digest, str) and
+                             isinstance(candidate_digest, str) and digest == candidate_digest)
+            if same_hash:
+                hash_equal_arguments_mismatch += 1
+            extra = {"prompt_hash_equal": same_hash} if hash_path else {}
             issue("arguments_mismatch", "candidate", candidate_line,
-                  {"source": "expected", "line": line},
-                  prompt_hash_equal=same_hash)
+                  {"source": "expected", "line": line}, **extra)
     for line, _, _ in candidate.values():
         issue("unexpected_id", "candidate", line)
 
@@ -131,6 +202,7 @@ def compare(expected_path: Path, candidate_path: Path, *, id_path: str,
         "expected_rows": expected_rows,
         "candidate_rows": candidate_rows,
         "matched": matched,
+        "hash_equal_arguments_mismatch": hash_equal_arguments_mismatch,
         "counts": dict(counts),
         "issues": issues,
         "issues_omitted": sum(counts.values()) - len(issues),
