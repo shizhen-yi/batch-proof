@@ -77,6 +77,13 @@ def cases():
     out.append(case("duplicate_output", [request("a")], [row("a"), row("a")], []))
     out.append(case("cross_file_duplicate", [request("a")], [row("a")], [row("a", error_marker=True)]))
     out.append(case("unexpected_output", [request("a")], [row("z")], []))
+    # A late stray receipt should remain visible after the preview fills.
+    repeats = [request("a")] * 31
+    out.append(case("late_stray", repeats, [row("a"), row("x")],
+                    [row("y", error_marker=True)]))
+    out.append(case("many_strays", repeats, [row(str(i)) for i in range(27)],
+                    [row("z", error_marker=True)]))
+    out.append(case("late_errors_only", repeats, None, [row("y", error_marker=True)]))
     out.append(case("unexpected_error", [request("a")], [], [row("z", error_marker=True)]))
     out.append(case("missing_requests", [request(str(i)) for i in range(28)]))
     out.append(case("bom", b'\xef\xbb\xbf{"custom_id":"a"}\n'))
@@ -237,6 +244,25 @@ class BrowserReceipts(unittest.TestCase):
                          "unexpected_success_in_errors", "deep_utf8_bytes", "errors_only_partial",
                          "errors_only_reordered", "errors_only_success", "errors_only_empty"):
             self.assertIn(required, names)
+
+    def test_strays_keep_file_order_and_block_export(self):
+        by_name = {item["name"]: item for item in self.all_cases}
+        for name, first, omitted in [
+            ("late_stray", [("output", 2), ("errors", 1)], 8),
+            ("many_strays", [("output", n) for n in range(1, 25)], 34),
+            ("late_errors_only", [("errors", 1)], 7),
+        ]:
+            with self.subTest(name=name):
+                report, index, code = python_result(self.module, by_name[name])
+                self.assertEqual(code, 1)
+                self.assertFalse(index)
+                self.assertEqual(report["status"], "conflict")
+                self.assertEqual(len(report["issues"]), 24)
+                self.assertEqual(report["issues_omitted"], omitted)
+                self.assertEqual(report["issues"][:len(first)], [
+                    {"reason": "unexpected", "source": src, "line": line}
+                    for src, line in first
+                ])
 
     def test_python_index_contract_and_secrecy(self):
         for item in self.all_cases:

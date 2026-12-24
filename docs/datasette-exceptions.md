@@ -1,11 +1,10 @@
 # Show only the risky rows in SQLite or Datasette
 
-This is a read-only companion query for the four fictional files in
+This is a read-only companion query for the four fictional requests in
 [`examples/receipts/partial`](../examples/receipts/partial). It does not grade
 answers and it does not replace `tools/reconcile.py`. The query counts records
-by `custom_id`, starts from the request set, and keeps a result or error that
-belongs to no request. That last case is the most dangerous signal when files
-from two jobs have been mixed.
+by `custom_id` across all three sources. An ID outside the request set appears
+first so you can check whether the files came from the same job.
 
 Load the request and output JSONL files into Datasette Lite as tables named
 `requests` and `output`, or import those two files into a local SQLite database
@@ -35,7 +34,9 @@ WITH events(id, source) AS (
     errors,
     CASE
       WHEN requested = 0 THEN 'unexpected'
+      WHEN requested <> 1 THEN 'duplicate_or_conflict'
       WHEN outputs + errors = 0 THEN 'missing'
+      WHEN outputs = 0 AND errors = 1 THEN 'error'
       ELSE 'duplicate_or_conflict'
     END AS status
   FROM counts
@@ -63,7 +64,7 @@ The expected changes are deliberately small.
 
 | `:failed_id` | Important rows | What it demonstrates |
 | --- | --- | --- |
-| `beta` | `delta` is `missing` | The original four-row sample; `beta` is accounted for by its error row |
+| `beta` | `delta` is `missing` | The error accounts for `beta` |
 | `gamma` | `gamma` is `duplicate_or_conflict`, `beta` and `delta` are `missing` | An ID occurs in both output and error |
 | `epsilon` | `epsilon` is `unexpected`, `beta` and `delta` are `missing` | A result belongs to no submitted request |
 

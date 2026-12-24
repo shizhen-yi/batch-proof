@@ -4,7 +4,7 @@
 
 ### Check a small batch in a browser
 
-Open [receipts.html](../receipts.html) locally. The page works offline and uses the same line-index format as `--index`. Select files from one job and choose **Check receipts**. The two examples clear the current selection. Up to 24 issues appear, including references back to the first occurrence of a duplicate. Save the full index when there is no conflict. Changing files or pressing **Reset** clears the previous index.
+Open [receipts.html](../receipts.html) locally. The page works offline and uses the same line-index format as `--index`. Select files from one job and choose **Check receipts**. The examples clear the current selection. Up to 24 issues appear, including references back to the first occurrence of a duplicate. Save the full index when there is no conflict. Changing files or pressing **Reset** clears the previous index.
 
 The browser accepts up to 8 MiB combined, 20,000 lines per file and 96 nesting levels. Use the CLI for larger jobs, ordered output or raw review rows. To compare browser and CLI behavior locally, run `python3 -I -B tests/test_browser_receipts.py` from the project root with Node.js 22 installed.
 
@@ -58,7 +58,7 @@ The browser, CLI and `--prepare` also reject request rows whose top-level `resul
 | 1 | `conflict` | Duplicate request, repeated receipt, unexpected ID, conflicting operation types or a success response in the errors file. No export runs. |
 | 2 | Input or file error | Check the source and line in the error report. Fix malformed data, duplicate JSON keys or file access first. On a write error, check free space, permissions and hard link support. |
 
-A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The first 24 diagnostics use one-based line numbers. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
+A successful receipt and a failed receipt for the same ID are **ambiguous**. Neither wins. Counts show occurrences, so categories may overlap. The browser and CLI show up to 24 locations, with unexpected IDs first. Line numbers start at 1. For a duplicate, `first` points to its earlier receipt or request. For a failed result it points to the request. Extra IDs may indicate a mixed job.
 
 `receipts_only` means the script checks delivery and selected explicit failure signals. These include status 0, non-2xx responses, errors, incomplete status, length limits, filtering and refusals in common choices or output parts. It checks every choice. It does not validate all provider schemas or decide whether a model gave a correct or useful answer. An unfamiliar body can pass. The browser's [source-row check](engine.md) is a separate exercise.
 
@@ -174,7 +174,7 @@ python3 tools/reconcile.py requests.jsonl --errors-only errors.jsonl --index err
 | 1 | `conflict` | 请求编号重复、回执重复、出现多余编号、请求与回执类型冲突，或错误文件中有成功结果。暂停所有导出。 |
 | 2 | 数据或文件错误 | 检查行号、重复 JSON 字段、文件权限和目标路径。写入失败时请检查磁盘空间和硬链接支持。 |
 
-同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。只显示前 24 条定位信息，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
+同一编号同时有成功和错误回执时，不选任何一条。统计按出现次数计算，类别可能重叠。浏览器和命令行最多显示 24 处定位信息，优先列出请求文件中没有的编号，行号从 1 开始。重复时 `first` 指向先前出现的位置，失败时指向对应请求。
 
 `receipts_only` 只核对回执和部分明确的异常信号，包括状态码 0、非 2xx、未完成、截断、过滤和拒绝。每个候选回答都会检查。陌生的正文结构可能通过，内容是否正确仍需人工判断。如果把不同批次的同名编号放在一起，可能错配。浏览器里的展签来源核对是另一项独立练习。
 

@@ -171,6 +171,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     <div class="samples">
       <button id="partial" data-text="partial"></button>
       <button id="conflict" data-text="conflict"></button>
+      <button id="stray" data-text="stray"></button>
       <button id="swapped" data-text="swapped"></button>
     </div>
     <p id="sampleNote" class="fine" hidden data-text="sampleNote"></p>
@@ -202,6 +203,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       </div>
       <h2 tabindex="-1" id="summaryTitle"></h2>
       <p role="status" id="explain"></p>
+      <button type="button" id="switchErrors" hidden></button>
       <div id="linePreview" hidden>
         <table>
           <thead><tr><th scope="col" data-text="requestLine"></th><th scope="col" data-text="fileLine"></th><th scope="col" data-text="statusHeading"></th></tr></thead>
@@ -558,13 +560,16 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       results = new Map(),
       ambiguous = new Set(),
       counts = Object.create(null),
+      stray = [],
       notes = [];
     function note(kind, source, line, first) {
       counts[kind] = (counts[kind] || 0) + 1;
-      if (notes.length < 24) {
+      // Keep the first stray receipts even if earlier issues filled the preview.
+      var bucket = kind === "unexpected" ? stray : notes;
+      if (bucket.length < 24) {
         var e = { reason: kind, source: source, line: line };
         if (first) e.first = { source: first[0], line: first[1] };
-        notes.push(e);
+        bucket.push(e);
       }
     }
     try {
@@ -633,6 +638,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
         }
       }
     });
+    notes = stray.concat(notes).slice(0, 24);
     var conflicts =
       ambiguous.size > 0 || !!counts.unexpected || !!counts.unexpected_success_in_errors ||
       !!counts.operation_mismatch;
@@ -700,6 +706,14 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
     headline: ['Which requests came back?', '哪一条请求没收到回执？'],
     lead: ['Match results by exact custom_id, even when they arrive out of order. Your files stay in this tab. Nothing is retried.', '按 custom_id 精确匹配，顺序打乱也能核对。文件留在当前页面，不会重发任务。'],
     partial: ['Try 4 requests', '试一批 4 条请求'],
+    stray: ['Try the wrong error file', '试试拿错错误文件'],
+    strayTag: ['Example / wrong error file', '示例 / 拿错错误文件'],
+    pairedTag: ['Example / matching error file', '示例 / 换回正确文件'],
+    fixErrors: ['Use the matching error file', '换回正确的错误文件'],
+    breakErrors: ['Switch back to the wrong file', '再试一次错误的文件'],
+    strayNote: ['The error on line 1 belongs to an ID we never sent. Check the file before retrying requests 2 and 4.', '错误文件第 1 行的编号不在这批请求里。先核对文件，再决定要不要重试第 2、4 条。'],
+    pairedNote: ['Now request 2 has an error. Only request 4 is missing a receipt. Check the job status before retrying.', '第 2 条有了报错记录，只有第 4 条仍缺回执。重试前先查任务状态。'],
+    unknownNote: ['A receipt refers to an ID outside this request file. Check the file and line listed first, then verify the batch before retrying.', '有回执的编号不在请求文件里。先看问题列表中的第一处文件和行号，核对批次后再决定是否重试。'],
     conflict: ['Try a duplicate receipt', '试一条重复回执'],
     swapped: ['Try swapped request lines', '试试请求行对调'],
     swappedTag: ['Example / swapped rows', '示例 / 请求行对调'],
@@ -910,8 +924,12 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       if (selected) id(key).setAttribute('aria-describedby','sampleNote');
       else id(key).removeAttribute('aria-describedby');
     }
+    if (selected) id('stray').setAttribute('aria-describedby','sampleNote');
+    else id('stray').removeAttribute('aria-describedby');
     if (selected) id('swapped').setAttribute('aria-describedby','sampleNote');
     else id('swapped').removeAttribute('aria-describedby');
+    id('switchErrors').hidden = example !== 'stray' && example !== 'paired';
+    put('switchErrors', t(example === 'stray' ? 'fixErrors' : 'breakErrors'));
     const lesson = example === 'swapped' || example === 'restored';
     id('lesson').hidden = !lesson;
     if (lesson) {
@@ -984,7 +1002,11 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       return;
     }
     const summary = example === 'finish' ? 'finishNote' : partial ? 'partialNote' : state + 'Note';
-    put('explain', t(report.counts.operation_mismatch ? 'operationNote' : summary));
+    let explanation = summary;
+    if (report.counts.operation_mismatch) explanation = 'operationNote';
+    if (report.counts.unexpected) explanation = 'unknownNote';
+    if (example === 'stray' || example === 'paired') explanation = example + 'Note';
+    put('explain', t(explanation));
     put('why', t(ready ? 'privacy' : 'noIndex'));
     const missing = report.counts.missing || 0;
     const totals = partial
@@ -1064,6 +1086,20 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
       finish(BatchReceipts.reconcile(files));
     };
   }
+  function showErrorPair(wrong) {
+    clear(true);
+    example = wrong ? 'stray' : 'paired';
+    const files = {};
+    for (const name of fields) files[name] = new TextEncoder().encode(examples.partial[name]);
+    if (wrong) {
+      const row = JSON.parse(examples.partial.errors);
+      row.custom_id = 'epsilon';
+      files.errors = new TextEncoder().encode(JSON.stringify(row) + '\n');
+    }
+    finish(BatchReceipts.reconcile(files));
+  }
+  id('stray').onclick = () => showErrorPair(true);
+  id('switchErrors').onclick = () => showErrorPair(example === 'paired');
   // Use the real checker on the same bytes on both sides of the example.
   function showCoverage(includeOutput) {
     clear(true, ['gap', 'both', 'partial'].includes(example));
@@ -1154,6 +1190,7 @@ footer{justify-content:space-between;margin-top:18px;font-size:12px}
   if (new URLSearchParams(location.search).get('case') === 'prepared') tryPrepared(true);
   else if (new URLSearchParams(location.search).get('case') === 'errors') showCoverage(false);
   else if (new URLSearchParams(location.search).get('case') === 'finish') showFinish();
+  else if (new URLSearchParams(location.search).get('case') === 'unexpected') showErrorPair(true);
   else clear(true);
 })();
 </script>
